@@ -6,6 +6,19 @@ Last updated: 2026-11-30, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-11-30 Cleanup: duplicate recorded data and dead code (`cleanup/smaller`)
+
+Branch `cleanup/smaller` from `40f0e27`. Goal: remove code without changing behaviour or output formats; `packages/runtime`, `packages/benchmark/src`, `packages/cli/src/index.ts`, `runner.ts` and `tests/unit/benchmark.test.ts` were left alone (another agent owns them).
+
+- The studio examples were two identical 366 KB generated modules (`packages/studio/src/data/recorded.ts`, `packages/cli/src/studio-recorded.ts`). They are now one `packages/cli/src/studio-recorded.json`, imported by both preset loaders; `scripts/record-studio-captures.mjs` writes only that file.
+- `packages/cli/scripts/bundle.js` bundles from `src/index.ts`. Bundling `dist/index.js` in place kept stale inlined modules whenever incremental `tsc --build` did not re-emit an unchanged `index.js`; after the data move the bundle still contained the deleted module.
+- Dead code found with knip (normal and `--production`), a TypeScript reference scan of every export, a scan of component props no call site passes, a CSS class scan and `tsc --noUnusedLocals`: test-only studio helpers (`filterFindings`, `mapSampleColor`, `computeScaledDimensions`), SplitView single-pane mode and never-passed props, GroundTruthPane zoom, unused types, imports, a CSS class, two unused studio test fixtures, the root `@vitejs/plugin-react` devDependency.
+- Duplication found with jscpd (0.68% before): report render helpers now in `packages/report/src/render-utils.ts`; one studio-server listen callback; one `showSnapshot`/`notify` in the studio App; shared fixture blocks.
+- Tests removed, each only exercising deleted code: 2 `filterFindings`, 1 `mapSampleColor`, 1 `computeScaledDimensions`, 1 SplitView single-pane, 2 GroundTruthPane zoom. Removed as duplicates: `/api/health` and `/api/presets` in `studio-integration.test.ts` (the same assertions run in `studio-server.test.ts`). 418 tests before, 409 after.
+- Measured with one script over git-tracked `.ts/.tsx/.js/.mjs/.css`: 27,448 lines / 2,089,733 bytes before, 26,775 / 1,337,163 after. Counting the new JSON file too (JSON excluding the lockfile): 34,179 lines / 2,290,060 bytes before, 33,514 / 1,903,309 after (-17% bytes). Halving the code would need product decisions (the evaluator is the largest candidate); none were taken.
+
+Windows 11, PowerShell, Node 24.18, after a fresh `npm ci` (exit 0; `npm ci --dry-run` exit 0 after the lockfile change): `npm run build` exit 0; `npm run typecheck` exit 0; full `npx vitest run` exit 0, 28 files, 409/409, 0 skipped, 289 s (418/418 at the start of the branch after the data move); ports 4173/4176/4177 free, `$env:CI='1'; npx playwright test` exit 0, 57/57; `npm run demo` exit 0 (verified repair); `npm run demo:cheat` exit 0 (fake repair rejected). The built `dist/index.js` and `dist/studio.js` both serve the four recorded presets on `/api/presets`. The studio JS asset grew from about 690 kB to 725 kB because Vite emits large JSON as `JSON.parse("…")`; the data is the same. Ubuntu and Node 20/22 were not run locally.
+
 ## 2026-11-30 — After the first pitch: documentation cleanup and dependency updates
 
 - Pitch on 2026-11-26: the demo ran; audience questions were "is this like Playwright MCP?" and "this looks like a UI testing tool". Recorded with accurate answers in [POSITIONING](POSITIONING.md).

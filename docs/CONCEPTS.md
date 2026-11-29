@@ -83,7 +83,7 @@ Wrapping or scrolling without intent is an observation, not an error ([ADR-009](
 
 **Studio.** The local UI served by `anwc studio` (default port 4180): server in `packages/cli/src/studio.ts`, app in `packages/studio/src`, built into `packages/cli/dist/studio`.
 
-**Preset / sample data.** A built-in, pre-recorded example capture shown in the studio, labelled "Sample data" in the header (`STUDIO_PRESETS` in `packages/studio/src/data/presets.ts` and `packages/cli/src/studio-presets.ts`). When no preset is active the badge reads "Live capture" (`packages/studio/src/components/Header.tsx`).
+**Preset / sample data.** A built-in, pre-recorded example capture shown in the studio, labelled "Sample data" in the header (`STUDIO_PRESETS` in `packages/studio/src/data/presets.ts` and `packages/cli/src/studio-presets.ts`, both loaded from the one file `packages/cli/src/studio-recorded.json` that `scripts/record-studio-captures.mjs` writes). When no preset is active the badge reads "Live capture" (`packages/studio/src/components/Header.tsx`).
 
 **Target / target health.** The URL the studio's ground-truth pane loads. `GET /api/target-status` (`probeTarget` in `packages/cli/src/studio.ts`) checks whether anything answers there; the example catalog with ports and start commands is `EXAMPLE_TARGETS` in `packages/studio/src/data/targets.ts`.
 
