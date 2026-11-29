@@ -3,9 +3,9 @@ import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { diagnose } from '@anwc/diagnostics';
-import { inspectOptionsSchema, parseNodeRef, rawCaptureSchema, snapshotSchema, unwrapEnvelope } from '@anwc/protocol';
-import type { Envelope, EnvelopeCommand, ErrorEnvelope, InspectOptions, RawCapture, Snapshot } from '@anwc/protocol';
-export type { Envelope, ErrorEnvelope, InspectOptions, RawCapture, Snapshot };
+import { INSPECT_BATCH_MAX_TARGETS, inspectOptionsSchema, parseNodeRef, rawCaptureSchema, snapshotSchema, unwrapEnvelope } from '@anwc/protocol';
+import type { Envelope, EnvelopeCommand, ErrorEnvelope, InspectBatch, InspectOptions, RawCapture, Snapshot } from '@anwc/protocol';
+export type { Envelope, ErrorEnvelope, InspectBatch, InspectOptions, RawCapture, Snapshot };
 import {
   createReport,
   formatReportText,
@@ -28,12 +28,13 @@ import {
   reportSchema,
   type Report
 } from '@anwc/report';
-import { chromium, type Page } from 'playwright';
+import { chromium, type Browser, type Page } from 'playwright';
 import { stateManifestSchema, type StateManifest, type CheckRunResult } from './manifest.js';
 import { runDoctor, formatDoctorText, type DoctorResult, type DoctorCheck } from './doctor.js';
 import { runCheckSuite } from './runner.js';
 import { loadBaseline } from './baseline.js';
 import { startStudioServer } from './studio.js';
+import { batchTargets, buildInspectBatch, formatInspectBatchText, inspectBatchExitCode, inspectExitCode, type BatchCaptureOutcome, type InspectTarget } from './inspect-batch.js';
 import { CliError, commandName, errorEnvelope, exitCodeForError, successEnvelope, toCliError } from './output.js';
 
 type RuntimeApi = { capture(options?: { textLimit?: number; timeoutMs?: number }): Promise<RawCapture> };
@@ -133,24 +134,42 @@ function unknownOption(option: string): CliError {
   return new CliError('INVALID_USAGE', `Unknown or invalid option: ${option}.`, 'UNKNOWN_OPTION');
 }
 
-export function parseArguments(arguments_: string[]): InspectOptions {
+/** `--viewport` value: one `WxH`, or a comma-separated list for a batch (`390x844,1440x900`). */
+function viewportList(value: string): Array<{ width: number; height: number }> {
+  return value.split(',').map((item) => viewport(item.trim()));
+}
+
+/**
+ * A parsed `inspect` invocation. `options` describes the first target (and every shared option);
+ * `targets` is every URL with every viewport. `batch` is true when there is more than one target,
+ * and only then does the output use InspectBatch 0.1 instead of a bare Snapshot.
+ */
+export interface InspectRequest {
+  options: InspectOptions;
+  targets: InspectTarget[];
+  batch: boolean;
+}
+
+export function parseInspectArguments(arguments_: string[]): InspectRequest {
   if (arguments_[0] !== 'inspect' || !arguments_[1] || arguments_[1].startsWith('-')) {
     throw new CliError(
       'INVALID_USAGE',
-      'Usage: anwc inspect URL [options]',
+      'Usage: anwc inspect URL [URL...] [options]',
       arguments_[0] === 'inspect' ? 'USAGE' : 'UNKNOWN_COMMAND',
-      { hint: "Run 'anwc inspect http://127.0.0.1:5173/ [options]'. Options: --viewport WIDTHxHEIGHT, --format text|json, --fail-on error|warning|none, --runtime-only." }
+      { hint: "Run 'anwc inspect http://127.0.0.1:5173/ [options]'. Options: --viewport WIDTHxHEIGHT[,WIDTHxHEIGHT...], --format text|json, --fail-on error|warning|none, --runtime-only." }
     );
   }
-  const url = parseUrl(arguments_[1]);
-  const input: Record<string, unknown> = { url };
+  const urls = [parseUrl(arguments_[1])];
+  let viewports: Array<{ width: number; height: number }> | undefined;
+  const input: Record<string, unknown> = {};
   for (let index = 2; index < arguments_.length; index += 1) {
     const option = arguments_[index]!;
+    if (!option.startsWith('-')) { urls.push(parseUrl(option)); continue; }
     if (option === '--runtime-only') { input.runtimeOnly = true; continue; }
     const value = arguments_[index + 1];
     if (!value || value.startsWith('--')) throw missingValue(option);
     index += 1;
-    if (option === '--viewport') input.viewport = viewport(value);
+    if (option === '--viewport') viewports = viewportList(value);
     else if (option === '--format' && (value === 'text' || value === 'json')) input.format = value;
     else if (option === '--output') input.output = value;
     else if (option === '--limit') input.limit = positiveInteger(value, option);
@@ -160,11 +179,35 @@ export function parseArguments(arguments_: string[]): InspectOptions {
     else if (option === '--fail-on' && (value === 'error' || value === 'warning' || value === 'none')) input.failOn = value;
     else throw unknownOption(option);
   }
-  try {
-    return inspectOptionsSchema.parse(input);
-  } catch (error) {
-    throw new CliError('INVALID_USAGE', error instanceof Error ? error.message : 'Invalid options.', 'INVALID_OPTIONS');
+  const targetCount = urls.length * (viewports?.length ?? 1);
+  if (targetCount > INSPECT_BATCH_MAX_TARGETS) {
+    throw new CliError('INVALID_USAGE', `One inspect run captures at most ${INSPECT_BATCH_MAX_TARGETS} URL x viewport targets; ${targetCount} were requested.`, 'INVALID_OPTION_VALUE', {
+      hint: 'Split the URLs or viewports over several runs.'
+    });
   }
+  const parseOptions = (url: string, size: { width: number; height: number } | undefined): InspectOptions => {
+    try {
+      return inspectOptionsSchema.parse({ ...input, url, ...(size ? { viewport: size } : {}) });
+    } catch (error) {
+      throw new CliError('INVALID_USAGE', error instanceof Error ? error.message : 'Invalid options.', 'INVALID_OPTIONS');
+    }
+  };
+  const options = parseOptions(urls[0]!, viewports?.[0]);
+  // Every target is validated like a single run, so a bad second URL is a usage error before any browser starts.
+  const targets = batchTargets(urls, viewports ?? [options.viewport]).map((target) => {
+    const parsed = parseOptions(target.url, target.viewport);
+    return { url: parsed.url, viewport: parsed.viewport };
+  });
+  return { options, targets, batch: targets.length > 1 };
+}
+
+/** Parses a single-target `inspect`. A batch (several URLs or viewports) is refused; use `parseInspectArguments`. */
+export function parseArguments(arguments_: string[]): InspectOptions {
+  const request = parseInspectArguments(arguments_);
+  if (request.batch) {
+    throw new CliError('INVALID_USAGE', 'parseArguments accepts one URL and one viewport; use parseInspectArguments for a batch.', 'INVALID_OPTIONS');
+  }
+  return request.options;
 }
 
 export interface ReportCommandOptions {
@@ -541,10 +584,9 @@ async function capturePage(page: Page, options: InspectOptions, cspViolations: r
   }
 }
 
-export async function inspect(options: InspectOptions): Promise<Snapshot> {
-  let browser;
+async function launchInspectBrowser(): Promise<Browser> {
   try {
-    browser = await chromium.launch({ headless: true });
+    return await chromium.launch({ headless: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes("Executable doesn't exist") || message.includes('playwright install')) {
@@ -557,51 +599,89 @@ export async function inspect(options: InspectOptions): Promise<Snapshot> {
     }
     throw new CliError('INTERNAL', message, 'BROWSER_LAUNCH_FAILED', { recovery: { strategy: 'fix_environment' } });
   }
+}
+
+/**
+ * One capture on an already-launched browser: its own browser context (cookies, storage and
+ * cache are not shared with other captures) and a fresh navigation. The context is always closed.
+ */
+export async function inspectInBrowser(browser: Browser, options: InspectOptions): Promise<Snapshot> {
+  const context = await browser.newContext({ viewport: options.viewport });
   try {
-    const context = await browser.newContext({ viewport: options.viewport });
+    const page = await context.newPage();
+    const cspViolations: string[] = [];
+    page.on('console', (message) => {
+      const text = message.text();
+      if (message.type() === 'error' && /Content Security Policy/i.test(text) && /script/i.test(text)) cspViolations.push(text);
+    });
     try {
-      const page = await context.newPage();
-      const cspViolations: string[] = [];
-      page.on('console', (message) => {
-        const text = message.text();
-        if (message.type() === 'error' && /Content Security Policy/i.test(text) && /script/i.test(text)) cspViolations.push(text);
-      });
+      await page.goto(options.url, { waitUntil: 'domcontentloaded', timeout: options.timeoutMs });
+    } catch (error) {
+      throw new CliError(
+        'TARGET_UNREACHABLE',
+        error instanceof Error ? error.message : 'Navigation failed.',
+        'NAVIGATION_FAILED',
+        { details: { url: options.url }, hint: `Could not navigate to '${options.url}'. Ensure the development server is running and accessible (e.g. 'npm run dev').` }
+      );
+    }
+    if (options.readySelector) {
       try {
-        await page.goto(options.url, { waitUntil: 'domcontentloaded', timeout: options.timeoutMs });
+        await page.locator(options.readySelector).waitFor({ state: 'attached', timeout: options.timeoutMs });
       } catch (error) {
         throw new CliError(
-          'TARGET_UNREACHABLE',
-          error instanceof Error ? error.message : 'Navigation failed.',
-          'NAVIGATION_FAILED',
-          { details: { url: options.url }, hint: `Could not navigate to '${options.url}'. Ensure the development server is running and accessible (e.g. 'npm run dev').` }
+          'NOT_SETTLED',
+          error instanceof Error ? error.message : 'Readiness selector timed out.',
+          'READY_SELECTOR_TIMEOUT',
+          { details: { readySelector: options.readySelector, timeoutMs: options.timeoutMs }, hint: `Selector '${options.readySelector}' was not attached within ${options.timeoutMs}ms.` }
         );
       }
-      if (options.readySelector) {
-        try {
-          await page.locator(options.readySelector).waitFor({ state: 'attached', timeout: options.timeoutMs });
-        } catch (error) {
-          throw new CliError(
-            'NOT_SETTLED',
-            error instanceof Error ? error.message : 'Readiness selector timed out.',
-            'READY_SELECTOR_TIMEOUT',
-            { details: { readySelector: options.readySelector, timeoutMs: options.timeoutMs }, hint: `Selector '${options.readySelector}' was not attached within ${options.timeoutMs}ms.` }
-          );
-        }
+    }
+    const capture = rawCaptureSchema.parse(await capturePage(page, options, cspViolations));
+    const rulesStarted = performance.now();
+    const findings = diagnose(capture);
+    const rules = Math.round(performance.now() - rulesStarted);
+    const serializeStarted = performance.now();
+    const snapshot = snapshotSchema.parse({ ...capture, timingsMs: { ...capture.timingsMs, rules, serialize: 0 }, findings });
+    snapshot.timingsMs.serialize = Math.round(performance.now() - serializeStarted);
+    return snapshot;
+  } finally {
+    await context.close();
+  }
+}
+
+export async function inspect(options: InspectOptions): Promise<Snapshot> {
+  const browser = await launchInspectBrowser();
+  try {
+    return await inspectInBrowser(browser, options);
+  } finally {
+    await browser.close();
+  }
+}
+
+/**
+ * Captures every target with one browser launch. Captures run one after another, each in its own
+ * context with a fresh navigation, so each Snapshot equals what a single-target run would produce.
+ * A failure in one capture is recorded for that target and the run continues; only a browser that
+ * cannot be launched fails the whole command.
+ */
+export async function inspectBatch(options: InspectOptions, targets: readonly InspectTarget[]): Promise<InspectBatch> {
+  const started = performance.now();
+  const browser = await launchInspectBrowser();
+  const browserLaunch = Math.round(performance.now() - started);
+  const outcomes: BatchCaptureOutcome[] = [];
+  try {
+    for (const target of targets) {
+      try {
+        outcomes.push({ target, snapshot: await inspectInBrowser(browser, { ...options, url: target.url, viewport: target.viewport }) });
+      } catch (error) {
+        const cliError = toCliError(error);
+        outcomes.push({ target, error: errorEnvelope('inspect', cliError).error, exitCode: exitCodeForError(cliError) });
       }
-      const capture = rawCaptureSchema.parse(await capturePage(page, options, cspViolations));
-      const rulesStarted = performance.now();
-      const findings = diagnose(capture);
-      const rules = Math.round(performance.now() - rulesStarted);
-      const serializeStarted = performance.now();
-      const snapshot = snapshotSchema.parse({ ...capture, timingsMs: { ...capture.timingsMs, rules, serialize: 0 }, findings });
-      snapshot.timingsMs.serialize = Math.round(performance.now() - serializeStarted);
-      return snapshot;
-    } finally {
-      await context.close();
     }
   } finally {
     await browser.close();
   }
+  return buildInspectBatch(outcomes, options.failOn, { browserLaunch, total: Math.round(performance.now() - started) });
 }
 
 function printable(value: string): string {
@@ -611,17 +691,6 @@ function printable(value: string): string {
 export function formatText(snapshot: Snapshot, limit: number, maxChars: number): string {
   const report = createReport(snapshot);
   return formatReportText(report, { limit, maxChars });
-}
-
-/**
- * Inspect exit codes. Findings are data, so a capture is `ok:true` whatever it finds:
- * 3 = the evidence is incomplete or unsettled (takes precedence), 1 = `--fail-on` threshold met, 0 = otherwise.
- */
-function exitCode(snapshot: Snapshot, failOn: InspectOptions['failOn']): number {
-  if (!snapshot.coverage.complete || !snapshot.readiness.settled) return 3;
-  if (failOn === 'error' && snapshot.findings.some((finding) => finding.severity === 'error')) return 1;
-  if (failOn === 'warning' && snapshot.findings.some((finding) => finding.severity === 'error' || finding.severity === 'warning')) return 1;
-  return 0;
 }
 
 function formatOption(arguments_: readonly string[]): string | undefined {
@@ -846,7 +915,20 @@ export async function run(arguments_: string[], io: CliIo = { stdout: (message) 
       return 0;
     }
 
-    const inspectOptions = parseArguments(arguments_);
+    const request = parseInspectArguments(arguments_);
+    const inspectOptions = request.options;
+    if (request.batch) {
+      const batch = await inspectBatch(inspectOptions, request.targets);
+      if (inspectOptions.format === 'json') {
+        if (inspectOptions.output) await writeOutput(inspectOptions.output, `${JSON.stringify(batch)}\n`);
+        else printEnvelope(successEnvelope('inspect', batch));
+      } else {
+        const text = `${formatInspectBatchText(batch, (snapshot) => formatText(snapshot, inspectOptions.limit, inspectOptions.maxChars))}\n`;
+        if (inspectOptions.output) await writeOutput(inspectOptions.output, text);
+        else io.stdout(text);
+      }
+      return inspectBatchExitCode(batch);
+    }
     const snapshot = await inspect(inspectOptions);
     if (inspectOptions.format === 'json') {
       if (inspectOptions.output) await writeOutput(inspectOptions.output, `${JSON.stringify(snapshot)}\n`);
@@ -856,7 +938,7 @@ export async function run(arguments_: string[], io: CliIo = { stdout: (message) 
       if (inspectOptions.output) await writeOutput(inspectOptions.output, text);
       else io.stdout(text);
     }
-    return exitCode(snapshot, inspectOptions.failOn);
+    return inspectExitCode(snapshot, inspectOptions.failOn);
   } catch (error) {
     const cliError = toCliError(error);
     const envelope = errorEnvelope(command, cliError);
@@ -877,4 +959,5 @@ export * from './check-verdicts.js';
 export * from './baseline.js';
 export * from './doctor.js';
 export * from './studio.js';
+export * from './inspect-batch.js';
 export { CliError, errorEnvelope, successEnvelope, retryFor, exitCodeForError } from './output.js';
