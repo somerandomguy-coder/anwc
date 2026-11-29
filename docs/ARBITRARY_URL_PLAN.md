@@ -1,6 +1,6 @@
 # Inspecting arbitrary websites: current behavior and implementation plan
 
-Current planning status, 2026-09-17: R01 shipped; R02–R06 remain deferred. [ROADMAP](ROADMAP.md) is the active Phase 3 backlog for a dependable installed React/Vite repair workflow. Runtime-only support remains a future product track, to be reconsidered after usage evidence. The technical R cards below remain design targets, not delivered support. Historical external-site observations are retained; no Amazon/Instagram test was rerun.
+Current planning status, 2026-09-17: R01 shipped; R02–R06 remain deferred. [ROADMAP](archive/ROADMAP_PHASE_3.md) is the active Phase 3 backlog for a dependable installed React/Vite repair workflow. Runtime-only support remains a future product track, to be reconsidered after usage evidence. The technical R cards below remain design targets, not delivered support. Historical external-site observations are retained; no Amazon/Instagram test was rerun.
 
 ## The product behavior we want
 

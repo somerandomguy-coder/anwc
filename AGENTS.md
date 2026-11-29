@@ -11,8 +11,9 @@ ANWC is a development-only React/Vite JSX transform plus a Chromium collector, w
 | Current backlog and card rules | [docs/PHASE_4.md](docs/PHASE_4.md) | §0 is binding for every card; each card has an **Own** line. |
 | Why things are the way they are | [docs/DECISIONS.md](docs/DECISIONS.md) | ADRs. Do not reopen one without new evidence. |
 | What was done, with commands and exit codes | [docs/HISTORY.md](docs/HISTORY.md) | Historical evidence for its recorded revision, not a current pass. |
-| Finished Phase 3 cards | [docs/ROADMAP.md](docs/ROADMAP.md) | Q01–Q11. |
-| Demo and launch scope | [docs/LAUNCH.md](docs/LAUNCH.md), [docs/TESTING.md](docs/TESTING.md) | |
+| How ANWC compares with Playwright MCP, UI test runners and visual regression | [docs/POSITIONING.md](docs/POSITIONING.md) | Written after the first pitch. |
+| Example apps, fixtures and demos | [docs/TESTING.md](docs/TESTING.md), [docs/TRY_WITH_AN_AGENT.md](docs/TRY_WITH_AN_AGENT.md) | |
+| Finished plans, Phase 3 cards, launch and pitch material | [docs/archive/](docs/archive/) | Historical; not current guidance. |
 | Vocabulary and where each term lives in code | [docs/CONCEPTS.md](docs/CONCEPTS.md) | Use these words in code, folder names and docs. |
 | Past mistakes and their fixes | [docs/solutions/](docs/solutions/README.md) | Search the frontmatter before debugging something that looks familiar. |
 

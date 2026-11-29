@@ -1,6 +1,6 @@
 # Phase 3: a dependable UI repair workflow
 
-Planning baseline: `4093fcb`; implementation reviewed through `947931b` on 2026-09-17. This remains the engineering backlog. **During the launch window, use [LAUNCH](LAUNCH.md) for priorities and bounded handoffs, and [STATUS](STATUS.md) for evidence.** Q01–Q07 implementations exist; Q05–Q07 acceptance is incomplete. Q08–Q11 remain pending. Phase 2 cards are preserved in [the archive](archive/PHASE_2.md).
+Planning baseline: `4093fcb`; implementation reviewed through `947931b` on 2026-09-17. This remains the engineering backlog. **During the launch window, use [LAUNCH](LAUNCH_2026-09.md) for priorities and bounded handoffs, and [STATUS](../STATUS.md) for evidence.** Q01–Q07 implementations exist; Q05–Q07 acceptance is incomplete. Q08–Q11 remain pending. Phase 2 cards are preserved in [the archive](PHASE_2.md).
 
 Launch review corrections: Q05 has 29 cases, not 29 matched pairs, and its boundary fallback needs stronger assertions. Q06's dedicated browser suite is skipped. Q07 now keeps disappearing findings inconclusive without passing behavior evidence; the CLI does not yet bind that evidence. Do not describe Batch B/C or the full phase as accepted. LAUNCH L0–L3 are bounded slices of Q10/Q06/Q07/Q05, not an additional feature backlog.
 
@@ -31,7 +31,7 @@ Only the first row was newly reproduced by a test during this planning pass. Oth
 
 ## Fixed scope and decisions
 
-- Supported product: installed React/Vite integration, Chromium, local developer projects. Keep runtime-only aspirations in [ARBITRARY_URL_PLAN](ARBITRARY_URL_PLAN.md); no automatic expansion into arbitrary third-party sites, Next.js, MCP, cloud dashboards, a router, or a new framework this phase.
+- Supported product: installed React/Vite integration, Chromium, local developer projects. Keep runtime-only aspirations in [ARBITRARY_URL_PLAN](../ARBITRARY_URL_PLAN.md); no automatic expansion into arbitrary third-party sites, Next.js, MCP, cloud dashboards, a router, or a new framework this phase.
 - Keep TypeScript, existing parser, Zod, Playwright, npm workspaces. No model dependency for inspection or reports. Paid agents, public npm publication, and hosted services need a separate founder decision.
 - Capture stays read-only. A replay runner may perform explicitly declared local interactions; its trace is separate from measurements. Never infer or execute actions from page prose.
 - A pointer hit is event-delivery evidence. It is not opaque-pixel coverage. Canvas, masks, complex transforms, closed shadow roots, and cross-origin frames must not silently look verified.

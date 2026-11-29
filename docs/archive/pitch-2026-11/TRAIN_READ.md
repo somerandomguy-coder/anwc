@@ -276,7 +276,7 @@ It's "computer use for agents" on desktop apps, reading the operating system's a
 
 ## 13. Trying it with an agent on your laptop
 
-Prompts and the instructions to paste into an agent: [TRY_WITH_AN_AGENT](TRY_WITH_AN_AGENT.md).
+Prompts and the instructions to paste into an agent: [TRY_WITH_AN_AGENT](../../TRY_WITH_AN_AGENT.md).
 
 1. Use an agent that can run commands (Claude Code, Codex CLI, Cursor agent mode, Gemini CLI), not ChatGPT in the browser.
 2. Paste the ANWC skill block, then Prompt A (shop) or B (portfolio).

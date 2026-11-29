@@ -1,10 +1,10 @@
 # Small implementation tasks for coding models
 
-Status: **T00–T09 are complete and published through `4c6cafe`.** These are historical bounded implementation briefs, retained for review and future narrowly scoped follow-up work. Do not replay them or treat them as an unstarted backlog. Begin with [STATUS](STATUS.md), then use [HISTORY](HISTORY.md) for evidence. T10 is a paired-agent evaluation, whose operational brief is [BENCHMARK](BENCHMARK.md).
+Status: **T00–T09 are complete and published through `4c6cafe`.** These are historical bounded implementation briefs, retained for review and future narrowly scoped follow-up work. Do not replay them or treat them as an unstarted backlog. Begin with [STATUS](../STATUS.md), then use [HISTORY](../HISTORY.md) for evidence. T10 is a paired-agent evaluation, whose operational brief is [BENCHMARK](../BENCHMARK.md).
 
 ## Shared task prompt
 
-For new work, use the Phase 3 Q01–Q11 task cards and copyable model prompt in [ROADMAP](ROADMAP.md). Earlier [Phase 2](archive/PHASE_2.md) and [W rollout](archive/W_ROLLOUT.md) cards are archived. The T00–T09 briefs below are historical. The active roadmap records acceptance gaps and a repair workflow that can be built while human agent runs remain pending.
+For new work, use the Phase 3 Q01–Q11 task cards and copyable model prompt in [ROADMAP](ROADMAP_PHASE_3.md). Earlier [Phase 2](PHASE_2.md) and [W rollout](W_ROLLOUT.md) cards are archived. The T00–T09 briefs below are historical. The active roadmap records acceptance gaps and a repair workflow that can be built while human agent runs remain pending.
 
 Copy this prefix, then the selected task below:
 

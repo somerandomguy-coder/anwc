@@ -1,4 +1,4 @@
-> Archived 2026-09-17. Historical Phase 2 cards and completion claims. Current acceptance corrections and active work are in [ROADMAP](../ROADMAP.md) and [STATUS](../STATUS.md). The Q01 audit supersedes claims of fully certified pilot import.
+> Archived 2026-09-17. Historical Phase 2 cards and completion claims. Current acceptance corrections and active work are in [ROADMAP](ROADMAP_PHASE_3.md) and [STATUS](../STATUS.md). The Q01 audit supersedes claims of fully certified pilot import.
 
 # Phase 2: a trustworthy, installable ANWC alpha
 
