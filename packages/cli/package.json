@@ -30,7 +30,7 @@
     "@anwc/protocol": "0.1.0-alpha.0",
     "@anwc/runtime": "0.1.0-alpha.0",
     "esbuild": "0.25.0",
-    "playwright": "1.51.1"
+    "playwright": "1.65.1"
   },
   "devDependencies": {
     "@anwc/report": "*"
