@@ -1,10 +1,17 @@
 # ANWC history
 
-> This is the completed-work record. Start at [STATUS](STATUS.md), then use [ROADMAP](ROADMAP.md) for active work. Entries below are retained as evidence, not an active task list.
+> This is the completed-work record. Start at [STATUS](STATUS.md) for current state and [PHASE_4](PHASE_4.md) for remaining work. Entries below are retained as evidence, not an active task list.
 
-Last updated: 2026-09-17, Australia/Sydney.
+Last updated: 2026-11-30, Australia/Sydney. Entries are roughly newest first at the top, with some late-November entries appended at the end.
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
+
+## 2026-11-30 — After the first pitch: documentation cleanup and dependency updates
+
+- Pitch on 2026-11-26: the demo ran; audience questions were "is this like Playwright MCP?" and "this looks like a UI testing tool". Recorded with accurate answers in [POSITIONING](POSITIONING.md).
+- Archived finished or one-off documents to `docs/archive/`: the 2026-09 launch handoff, PLAN, TASKS, the Phase 3 ROADMAP, the pitch runbook and study notes, the studio design notes, and the full STATUS log up to 2026-11-26. Every link in the repository was rewritten to the new paths. STATUS was rewritten as a short current page.
+- QUICKSTART corrected: it expanded ANWC as "Automated Non-Visual Web Checker" (the name came from "AI-native web compiler"), told readers to `npm install` packages that are not published, claimed contrast evidence and drawn sample points, listed Node 18 instead of 20.6, and its example state manifest failed the schema (assertions lacked `description`); it now validates.
+- Dependencies, same major versions: Vite 6.1.0 → 6.4.6, Vitest 3.0.7 → 3.2.7, Playwright 1.51.1 → 1.65.1, plus `npm audit fix` (source-map-js). `npm audit`: 9 findings → 4 (Vitest and Zod, which need Vitest 5 and Zod 4).
 
 ## 2026-11-25 P03b: bound verification (`check --baseline`)
 
@@ -54,7 +61,7 @@ Pulled main from `27b4da4` to `947931b`. Corrected the CLI/report dependency loc
 
 Windows validation: TypeScript passed; 42 focused report/diff/CLI/conformance/consumer tests passed; four shop/conformance browser tests passed. The 29-case corpus report was refreshed. Actual mobile blocked-checkout capture and offline HTML worked; severity filters passed with no HTTP requests or browser errors. Local artifacts are under ignored `artifacts/launch/`. Full integration and other platforms were not rerun.
 
-Corrected README startup to build workspace packages before use, documented JSON format explicitly, and added [LAUNCH](LAUNCH.md) with a founder checklist and bounded Q10/Q06/Q07/Q05 follow-ups. Downgraded Q05–Q07 acceptance claims: broad boundary fallback, skipped multi-state tests and unbound behavior evidence remain. No external publication or measured agent-benefit claim was made.
+Corrected README startup to build workspace packages before use, documented JSON format explicitly, and added [LAUNCH](archive/LAUNCH_2026-09.md) with a founder checklist and bounded Q10/Q06/Q07/Q05 follow-ups. Downgraded Q05–Q07 acceptance claims: broad boundary fallback, skipped multi-state tests and unbound behavior evidence remain. No external publication or measured agent-benefit claim was made.
 
 SSH access to `git@github.com:somerandomguy-coder/anwc.git` was verified and the supplied sample snippets were reviewed as design inputs. The repository now contains a source-linked Vite/React MVP with a browser collector, CLI, and deterministic defect shop. T10 is the remaining paired-agent experiment.
 
@@ -66,7 +73,7 @@ The table records shipped implementations. For remaining acceptance work use STA
 | --- | --- | --- |
 | Read supplied concept notes | done | Three pasted attachments reviewed |
 | Connect to repository | done | SSH clone succeeded; remote empty on initial inspection |
-| Architecture and tonight's scope | done | [PLAN](PLAN.md) |
+| Architecture and tonight's scope | done | [PLAN](archive/PLAN.md) |
 | Shared protocol contract (T01) | done | `@anwc/protocol` Zod schemas, exported TypeScript types, synthetic fixtures |
 | JSX instrumentation compiler (T02) | done | parser-based source-preserving host-element annotation and source maps |
 | Browser capture and identity (T04) | done | read-only browser collector with per-document IDs and explicit unknowns |
@@ -76,7 +83,7 @@ The table records shipped implementations. For remaining acceptance work use STA
 | CLI and serializer (T07) | done | isolated Playwright inspection, JSON, bounded text, and runtime-only injection |
 | Defect shop and controls (T08) | done | local e-commerce fixture with six isolated supported defects |
 | Multi-page public fixture lab | done | clean `/`, `/catalog`, `/checkout`, `/account`; ten explicit `/lab?case=` defects |
-| Small coding task briefs | done | [TASKS](TASKS.md) |
+| Small coding task briefs | done | [TASKS](archive/TASKS.md) |
 | Benchmark and scoring design | done | [BENCHMARK](BENCHMARK.md) |
 | Paired-run manifest, runbook, result ledger, subject leakage gate, and packager | done | `@anwc/benchmark`; public examples at `bench/pilot.example*.json` |
 | One-command matched ordinary/assisted subject preparation | shipped; acceptance follow-up P02/P03 | W12 prepare-pair/check-pair; revision and intent gaps remain |

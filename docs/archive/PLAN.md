@@ -1,8 +1,8 @@
 # ANWC implementation plan
 
-> **Historical architecture:** T00–T09 were implemented through `4c6cafe`. The sole active backlog is Phase 3 Q01–Q11 in [ROADMAP](ROADMAP.md): result integrity, reports, reproducible state and repair comparison. Read [STATUS](STATUS.md) for current acceptance and [HISTORY](HISTORY.md) for evidence. Proposals below do not imply shipped support; do not replay this original plan as new work.
+> **Historical architecture:** T00–T09 were implemented through `4c6cafe`. The sole active backlog is Phase 3 Q01–Q11 in [ROADMAP](ROADMAP_PHASE_3.md): result integrity, reports, reproducible state and repair comparison. Read [STATUS](../STATUS.md) for current acceptance and [HISTORY](../HISTORY.md) for evidence. Proposals below do not imply shipped support; do not replay this original plan as new work.
 
-Planning date: 2026-09-15, Australia/Sydney. Baseline: authenticated SSH clone succeeded; remote repository contained no commits or source. The three supplied notes are concept material, not an implementation to preserve. This document specifies work to do; see [HISTORY](HISTORY.md) for what has actually been done.
+Planning date: 2026-09-15, Australia/Sydney. Baseline: authenticated SSH clone succeeded; remote repository contained no commits or source. The three supplied notes are concept material, not an implementation to preserve. This document specifies work to do; see [HISTORY](../HISTORY.md) for what has actually been done.
 
 ## 1. Product decision
 
@@ -56,7 +56,7 @@ CSSOM explicitly distinguishes a hit-test target from the topmost painted elemen
 - Findings contain viewport/state, node identity, relevant measurements, method, and source when known.
 - Text wrapping without a declared limit does not become an error by default.
 - An offscreen item below the fold is a state observation, not automatically a defect.
-- At least six supported seeded defects and six healthy controls have independent browser assertions; final target is the full matrix in [BENCHMARK](BENCHMARK.md).
+- At least six supported seeded defects and six healthy controls have independent browser assertions; final target is the full matrix in [BENCHMARK](../BENCHMARK.md).
 - The CLI supports JSON and bounded text, closes its browser, and has deterministic exit codes.
 - Ordinary production build contains neither ANWC runtime nor generated source attributes by default.
 - The agent inspection path captures no screenshots; fixture authoring and independent adjudication may use them.
@@ -281,6 +281,6 @@ Do not run observers or background polling in the first release. A later invalid
 
 ## 12. Tomorrow's decision
 
-Run the protocol in [BENCHMARK](BENCHMARK.md), holding model, budget, page, source access, viewport/state, and browser constant. Start with a same-model paired pilot. If the agent with ANWC fixes more independently verified defects per dollar or uses less cost for equivalent repairs, expand fixtures before investing in framework machinery.
+Run the protocol in [BENCHMARK](../BENCHMARK.md), holding model, budget, page, source access, viewport/state, and browser constant. Start with a same-model paired pilot. If the agent with ANWC fixes more independently verified defects per dollar or uses less cost for equivalent repairs, expand fixtures before investing in framework machinery.
 
 If ANWC reports are accurate but the agent gains little, investigate report length and source-link usefulness. If results are inaccurate, fix the evidence model before optimizing tokens. If only runtime inspection adds value, ship that package first; compiler source mapping must earn its own complexity in an ablation. If visual coverage remains the dominant missed category, prototype a restricted CDP adapter or a targeted screenshot fallback instead of hiding the limitation.

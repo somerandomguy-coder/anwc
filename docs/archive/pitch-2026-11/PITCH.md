@@ -1,6 +1,6 @@
 # Pitch runbook
 
-Current capability and evidence: [STATUS](STATUS.md). This page is the script: what to run, what to say, what not to claim.
+Current capability and evidence: [STATUS](../../STATUS.md). This page is the script: what to run, what to say, what not to claim.
 
 ## The one line
 
@@ -77,4 +77,4 @@ The "most checks" line refers to checks that only look for the original error. S
 
 ## The ask and next milestone
 
-Fill in the ask for your audience. The milestone that de-risks the idea is the paired study in [PHASE_4](PHASE_4.md) P17: the same agent, with and without ANWC, on defects written by someone else.
+Fill in the ask for your audience. The milestone that de-risks the idea is the paired study in [PHASE_4](../../PHASE_4.md) P17: the same agent, with and without ANWC, on defects written by someone else.

@@ -1,12 +1,12 @@
 # ANWC Quickstart Guide
 
-This guide walks you through installing, configuring, inspecting, and verifying UI repairs using ANWC (**Automated Non-Visual Web Checker**) in a React/Vite development environment.
+This guide walks you through installing, configuring, inspecting, and verifying UI repairs using ANWC in a React/Vite development environment. The name began as "AI-native web compiler": a development-time JSX transform gives every rendered element its source location.
 
 ---
 
 ## 1. Prerequisites
 
-- **Node.js:** v18.0.0 or later (v20+ recommended)
+- **Node.js:** v20.6 or later
 - **Chromium:** Playwright Chromium browser binary
 
 Verify your local environment health at any time:
@@ -25,11 +25,21 @@ npx playwright install chromium
 
 ## 2. Installation
 
-Install the ANWC Vite plugin and CLI in your React/Vite project:
+ANWC is not published to npm yet. Build local packages from a clone of this repository:
 
 ```bash
-npm install --save-dev @anwc/vite-plugin @anwc/cli
+npm ci
+npm run build
+npm run pack:packages
 ```
+
+Then install the tarballs into your React/Vite project:
+
+```bash
+npm install --save-dev /path/to/anwc/dist/packages/*.tgz
+```
+
+To try ANWC without your own project, run `npm run demo` in the clone, or build a throwaway app under `examples/` as described in [TRY_WITH_AN_AGENT](TRY_WITH_AN_AGENT.md).
 
 ---
 
@@ -105,7 +115,7 @@ npx anwc report artifacts/before.json --format html --output artifacts/report.ht
 Features:
 - Single-file standalone HTML (no network or CDN dependencies).
 - Interactive severity and rule filters.
-- Responsive SVG viewport diagram rendering target elements, blocking layers, and sampled hit points.
+- An SVG viewport diagram of measured target and blocker boxes. Individual sample positions are not stored in a report, so none are drawn.
 - Concrete repair suggestions mapped directly to source JSX files.
 
 ### 5.2. Markdown Summary Report
@@ -122,7 +132,7 @@ To minimize token usage and context window consumption for coding agents, ANWC p
 
 ### 6.1. Compact Summary Query
 
-Emits **65% fewer characters** (measured on the unit-test fixture) than full page snapshots while preserving all actionable finding targets, blocker sources, and contrast evidence:
+Emits **65% fewer characters** (measured on the unit-test fixture) than full page snapshots while preserving all actionable finding targets and blocker sources:
 
 ```bash
 npx anwc report artifacts/before.json --query summary --format json
@@ -206,7 +216,7 @@ Example `anwc.checks.json`:
             { "action": "capture", "name": "01-home" }
           ],
           "assertions": [
-            { "id": "heading-visible", "selector": "h1", "expected": "visible" }
+            { "id": "heading-visible", "description": "The page heading shows", "selector": "h1", "expected": "visible" }
           ]
         },
         {
@@ -216,7 +226,7 @@ Example `anwc.checks.json`:
             { "action": "capture", "name": "02-scrolled" }
           ],
           "assertions": [
-            { "id": "nav-sticky", "selector": "nav.site-nav", "expected": "visible" }
+            { "id": "nav-sticky", "description": "The navigation stays visible after scrolling", "selector": "nav.site-nav", "expected": "visible" }
           ]
         }
       ]

@@ -1,6 +1,6 @@
 # Phase 4: from inspection tool to the UI verifier agents rely on
 
-Status: **in progress** (card headings carry completion dates). Written 2026-11-12 after Phase 3 (Q01–Q11) and the interactive studio landed. [STATUS](STATUS.md) remains the source of truth for what works; [ROADMAP](ROADMAP.md) keeps the finished Phase 3 cards. Cards marked **(founder)** need a human decision before work starts.
+Status: **in progress** (card headings carry completion dates). Written 2026-11-12 after Phase 3 (Q01–Q11) and the interactive studio landed. [STATUS](STATUS.md) remains the source of truth for what works; [ROADMAP](archive/ROADMAP_PHASE_3.md) keeps the finished Phase 3 cards. Cards marked **(founder)** need a human decision before work starts.
 
 Read order for an agent picking up a card: §0 → the card → the files in its **Own** line → [PROTOCOL](PROTOCOL.md) and [DECISIONS](DECISIONS.md) if the card touches a contract → [reference/AGENT_DESKTOP](reference/AGENT_DESKTOP.md) if the card cites agent-desktop.
 
@@ -57,7 +57,7 @@ Size: S ≈ under a day for one agent, M ≈ 1–3 days, L ≈ a week or more.
 
 ### D0-batch: close Phase 3 acceptance gaps first
 
-The 2026-09-17 launch triage ([LAUNCH](LAUNCH.md), merged 2026-11-12) found gaps that make `check` and `diff` untrustworthy as a verifier. A verifier that is wrong is worse than none, so these come before new contract work. The full briefs are LAUNCH **L1–L3**; follow them as written, with these Phase 4 notes:
+The 2026-09-17 launch triage ([LAUNCH](archive/LAUNCH_2026-09.md), merged 2026-11-12) found gaps that make `check` and `diff` untrustworthy as a verifier. A verifier that is wrong is worse than none, so these come before new contract work. The full briefs are LAUNCH **L1–L3**; follow them as written, with these Phase 4 notes:
 
 - **L1 (Q06 replay acceptance)** — owns `packages/cli/src/{manifest,runner}.ts`, `tests/browser/check.spec.ts`. Prerequisite for P03 and P08.
 - **L2 (Q07 diff input validation and explanations)** — owns `packages/cli/src/index.ts` diff path, `packages/report/src/diff.ts`, `tests/unit/diff.test.ts`. Overlaps P01/P03 files: finish L2 before starting either.
