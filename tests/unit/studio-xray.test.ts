@@ -3,7 +3,6 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   computeXRayBoundingBoxes,
-  mapSampleColor,
   getAllPointerSamples,
   buildHoveredSampleInfo
 } from '../../packages/studio/src/components/xray-utils.js';
@@ -12,13 +11,6 @@ import { XRayPane } from '../../packages/studio/src/components/XRayPane.js';
 import { validSnapshotFixture } from '../../packages/protocol/test/fixtures.js';
 
 describe('Studio X-Ray Canvas Utilities', () => {
-  test('maps hit sample results to correct status colors', () => {
-    expect(mapSampleColor('target-or-descendant')).toBe('#22c55e'); // Green
-    expect(mapSampleColor('blocked')).toBe('#ef4444'); // Red
-    expect(mapSampleColor('no-target')).toBe('#f59e0b'); // Amber
-    expect(mapSampleColor('unknown-status')).toBe('#94a3b8'); // Slate fallback
-  });
-
   test('extracts target and blocker bounding boxes for active finding', () => {
     const finding = validSnapshotFixture.findings[0]!;
     const boxes = computeXRayBoundingBoxes(validSnapshotFixture, finding);

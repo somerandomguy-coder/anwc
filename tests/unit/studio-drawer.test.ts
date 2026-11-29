@@ -2,7 +2,6 @@ import { describe, expect, test, vi } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  filterFindings,
   formatSourceReference,
   computeReachabilityMetric,
   extractFindings
@@ -18,14 +17,6 @@ describe('Studio Finding Drawer Utilities', () => {
   // Ensure report.findings compatibility with test brief expectations
   const report = Object.assign(baseReport, {
     findings: validSnapshotFixture.findings
-  });
-
-  test('filters findings by severity and category', () => {
-    const all = filterFindings(report.findings, 'all');
-    expect(all.length).toBe(report.findings.length);
-
-    const pointer = filterFindings(report.findings, 'pointer');
-    expect(pointer.every((f) => f.code.includes('POINTER'))).toBe(true);
   });
 
   test('formats source references with line and column', () => {
@@ -85,84 +76,6 @@ describe('Studio Finding Drawer Utilities', () => {
       }
     };
     expect(computeReachabilityMetric(overflowFinding)).toBeNull();
-  });
-
-  test('filters critical, clipped, and actionable findings accurately', () => {
-    const mockFindings: Finding[] = [
-      {
-        findingId: 'f-1',
-        code: 'POINTER_BLOCKED_AT_SAMPLES',
-        severity: 'error',
-        nodeId: 'n-1',
-        source: null,
-        message: 'Blocked',
-        evidence: { kind: 'pointer-blocked', tested: 4, blocked: 4, blockerNodeIds: ['n-x'] },
-        relatedNodeIds: ['n-x'],
-        limitations: [],
-        acknowledged: false,
-        suggestion: null
-      },
-      {
-        findingId: 'f-2',
-        code: 'HORIZONTAL_OVERFLOW',
-        severity: 'warning',
-        nodeId: 'n-2',
-        source: null,
-        message: 'Overflow',
-        evidence: { kind: 'horizontal-overflow', clientWidth: 100, scrollWidth: 200 },
-        relatedNodeIds: [],
-        limitations: [],
-        acknowledged: false,
-        suggestion: null
-      },
-      {
-        findingId: 'f-3',
-        code: 'CLIPPED_BY_ANCESTOR',
-        severity: 'info',
-        nodeId: 'n-3',
-        source: null,
-        message: 'Clipped',
-        evidence: { kind: 'clipped-by-ancestor', boxFraction: 0.5, ancestorNodeIds: ['n-root'] },
-        relatedNodeIds: ['n-root'],
-        limitations: [],
-        acknowledged: false,
-        suggestion: null
-      },
-      {
-        findingId: 'f-4',
-        code: 'POINTER_BLOCKED_AT_SAMPLES',
-        severity: 'error',
-        nodeId: 'n-4',
-        source: null,
-        message: 'Acknowledged blocker',
-        evidence: { kind: 'pointer-blocked', tested: 2, blocked: 2, blockerNodeIds: ['n-x'] },
-        relatedNodeIds: ['n-x'],
-        limitations: [],
-        acknowledged: true,
-        suggestion: null
-      }
-    ];
-
-    expect(filterFindings(mockFindings, 'all')).toHaveLength(4);
-    // Critical: only severity === 'error'
-    const critical = filterFindings(mockFindings, 'critical');
-    expect(critical).toHaveLength(2);
-    expect(critical.every((f) => f.severity === 'error')).toBe(true);
-
-    // Pointer: only pointer-blocked
-    const pointer = filterFindings(mockFindings, 'pointer');
-    expect(pointer).toHaveLength(2);
-    expect(pointer.every((f) => f.code.includes('POINTER'))).toBe(true);
-
-    // Clipped: overflow and clipped
-    const clipped = filterFindings(mockFindings, 'clipped');
-    expect(clipped).toHaveLength(2);
-    expect(clipped.map((f) => f.findingId).sort()).toEqual(['f-2', 'f-3']);
-
-    // Actionable: unacknowledged errors and warnings (f-1, f-2)
-    const actionable = filterFindings(mockFindings, 'actionable');
-    expect(actionable).toHaveLength(2);
-    expect(actionable.map((f) => f.findingId).sort()).toEqual(['f-1', 'f-2']);
   });
 
   test('extractFindings handles Snapshot, Report, and raw finding arrays', () => {

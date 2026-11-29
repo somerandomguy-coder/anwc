@@ -1,41 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
-import type { BlendMode } from '../types.js';
-import {
-  clampSplitRatio,
-  computeFitZoom,
-  computePaneWidths,
-  computeScaledDimensions,
-  type ContainerDimensions,
-  type SplitPaneMode,
-  type ViewportDimensions
-} from './split-utils.js';
+import { clampSplitRatio, computePaneWidths } from './split-utils.js';
 
-export {
-  clampSplitRatio,
-  computeFitZoom,
-  computePaneWidths,
-  computeScaledDimensions,
-  type ContainerDimensions,
-  type SplitPaneMode,
-  type ViewportDimensions
-};
-
-export type SplitPreset = '50/50' | '70/30' | '30/70';
+type BlendMode = 'normal' | 'difference' | 'overlay';
 
 export interface SplitViewProps {
   left: React.ReactNode;
   right: React.ReactNode;
   splitRatio?: number;
   overlayMode?: boolean;
+  /** Initial overlay opacity; the overlay toolbar changes it afterwards. */
   overlayOpacity?: number;
+  /** Initial overlay blend mode; the overlay toolbar changes it afterwards. */
   blendMode?: BlendMode;
   zoom?: number;
-  activePane?: SplitPaneMode;
   onSplitRatioChange?: (ratio: number) => void;
   onOverlayModeChange?: (overlay: boolean) => void;
-  onOverlayOpacityChange?: (opacity: number) => void;
-  onBlendModeChange?: (mode: BlendMode) => void;
-  onActivePaneChange?: (pane: SplitPaneMode) => void;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -45,24 +24,19 @@ export function SplitView({
   right,
   splitRatio: propSplitRatio,
   overlayMode: propOverlayMode,
-  overlayOpacity: propOpacity,
-  blendMode: propBlendMode,
+  overlayOpacity = 0.75,
+  blendMode = 'normal',
   zoom = 1,
-  activePane: propActivePane,
   onSplitRatioChange,
   onOverlayModeChange,
-  onOverlayOpacityChange,
-  onBlendModeChange,
-  onActivePaneChange,
   className = '',
   style
 }: SplitViewProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
   const [internalRatio, setInternalRatio] = useState(propSplitRatio ?? 0.5);
   const [internalOverlay, setInternalOverlay] = useState(propOverlayMode ?? false);
-  const [internalOpacity, setInternalOpacity] = useState(propOpacity ?? 0.75);
-  const [internalBlend, setInternalBlend] = useState<BlendMode>(propBlendMode ?? ('normal' as BlendMode));
-  const [internalActivePane, setInternalActivePane] = useState<SplitPaneMode>(propActivePane ?? 'both');
+  const [currentOpacity, setCurrentOpacity] = useState(overlayOpacity);
+  const [currentBlend, setCurrentBlend] = useState<BlendMode>(blendMode);
   const [isDragging, setIsDragging] = useState(false);
 
   // Synchronize internal state when controlled props change
@@ -78,31 +52,10 @@ export function SplitView({
     }
   }, [propOverlayMode]);
 
-  useEffect(() => {
-    if (propOpacity !== undefined) {
-      setInternalOpacity(propOpacity);
-    }
-  }, [propOpacity]);
-
-  useEffect(() => {
-    if (propBlendMode !== undefined) {
-      setInternalBlend(propBlendMode);
-    }
-  }, [propBlendMode]);
-
-  useEffect(() => {
-    if (propActivePane !== undefined) {
-      setInternalActivePane(propActivePane);
-    }
-  }, [propActivePane]);
-
   const currentRatio = propSplitRatio !== undefined ? propSplitRatio : internalRatio;
   const currentOverlay = propOverlayMode !== undefined ? propOverlayMode : internalOverlay;
-  const currentOpacity = propOpacity !== undefined ? propOpacity : internalOpacity;
-  const currentBlend = propBlendMode !== undefined ? propBlendMode : internalBlend;
-  const currentActivePane = propActivePane !== undefined ? propActivePane : internalActivePane;
 
-  const widths = computePaneWidths(currentRatio, currentActivePane, currentOverlay);
+  const widths = computePaneWidths(currentRatio);
 
   // Drag listeners managed with proper useEffect cleanup
   useEffect(() => {
@@ -140,21 +93,20 @@ export function SplitView({
     onSplitRatioChange?.(ratio);
   };
 
-  const handleOpacitySlider = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = parseFloat(e.target.value);
-    setInternalOpacity(val);
-    onOverlayOpacityChange?.(val);
-  };
-
-  const handleBlendChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = e.target.value as BlendMode;
-    setInternalBlend(val);
-    onBlendModeChange?.(val);
-  };
-
   const handleExitOverlay = () => {
     setInternalOverlay(false);
     onOverlayModeChange?.(false);
+  };
+
+  // Scaled stage shared by the overlay and both side-by-side panes.
+  const stageStyle: React.CSSProperties = {
+    position: 'absolute',
+    top: 0,
+    left: zoom === 1 ? 0 : `${(100 - 100 / zoom) / 2}%`,
+    width: zoom === 1 ? '100%' : `${100 / zoom}%`,
+    height: zoom === 1 ? '100%' : `${100 / zoom}%`,
+    transform: zoom === 1 ? undefined : `scale(${zoom})`,
+    transformOrigin: zoom === 1 ? undefined : 'top center'
   };
 
   // If in overlay mode and right pane is a React component (not a raw host DOM element like 'div'),
@@ -182,18 +134,7 @@ export function SplitView({
         }}
       >
         {/* Scaled overlay canvas stage */}
-        <div
-          className="anwc-overlay-stage"
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: zoom === 1 ? 0 : `${(100 - 100 / zoom) / 2}%`,
-            width: zoom === 1 ? '100%' : `${100 / zoom}%`,
-            height: zoom === 1 ? '100%' : `${100 / zoom}%`,
-            transform: zoom === 1 ? undefined : `scale(${zoom})`,
-            transformOrigin: zoom === 1 ? undefined : 'top center'
-          }}
-        >
+        <div className="anwc-overlay-stage" style={stageStyle}>
           {/* Base Layer: Ground Truth */}
           <div
             className="anwc-overlay-base"
@@ -216,7 +157,7 @@ export function SplitView({
               width: '100%',
               height: '100%',
               opacity: currentOpacity,
-              mixBlendMode: currentBlend === 'difference' ? 'difference' : currentBlend === 'overlay' ? 'overlay' : 'normal',
+              mixBlendMode: currentBlend,
               pointerEvents: 'auto'
             }}
           >
@@ -239,7 +180,7 @@ export function SplitView({
               max="1"
               step="0.05"
               value={currentOpacity}
-              onChange={handleOpacitySlider}
+              onChange={(e) => setCurrentOpacity(parseFloat(e.target.value))}
               style={{ width: '90px', cursor: 'pointer' }}
             />
             <span style={{ fontFamily: 'monospace', width: '32px' }}>{Math.round(currentOpacity * 100)}%</span>
@@ -249,7 +190,7 @@ export function SplitView({
             <span>Blend:</span>
             <select
               value={currentBlend}
-              onChange={handleBlendChange}
+              onChange={(e) => setCurrentBlend(e.target.value as BlendMode)}
             >
               <option value="normal">Normal</option>
               <option value="difference">Difference</option>
@@ -269,7 +210,9 @@ export function SplitView({
     );
   }
 
-  // Render Side-by-Side / Single-Pane Split View
+  const presets: Array<[ratio: number, label: string]> = [[0.5, '50/50'], [0.7, '70/30'], [0.3, '30/70']];
+
+  // Render Side-by-Side Split View
   return (
     <div
       ref={containerRef}
@@ -288,120 +231,68 @@ export function SplitView({
       }}
     >
       {/* Left Pane (Ground Truth) */}
-      {currentActivePane !== 'right' && (
-        <div
-          className="anwc-split-pane anwc-split-pane-left"
-          data-testid="split-pane-left"
-          style={{
-            width: widths.left,
-            height: '100%',
-            position: 'relative',
-            overflow: 'hidden',
-            pointerEvents: isDragging ? 'none' : 'auto'
-          }}
-        >
-          <span className="anwc-pane-caption">Live page</span>
-          <div
-            className="anwc-split-pane-inner"
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: zoom === 1 ? 0 : `${(100 - 100 / zoom) / 2}%`,
-              width: zoom === 1 ? '100%' : `${100 / zoom}%`,
-              height: zoom === 1 ? '100%' : `${100 / zoom}%`,
-              transform: zoom === 1 ? undefined : `scale(${zoom})`,
-              transformOrigin: zoom === 1 ? undefined : 'top center'
-            }}
-          >
-            {left}
-          </div>
+      <div
+        className="anwc-split-pane anwc-split-pane-left"
+        data-testid="split-pane-left"
+        style={{
+          width: widths.left,
+          height: '100%',
+          position: 'relative',
+          overflow: 'hidden',
+          pointerEvents: isDragging ? 'none' : 'auto'
+        }}
+      >
+        <span className="anwc-pane-caption">Live page</span>
+        <div className="anwc-split-pane-inner" style={stageStyle}>
+          {left}
         </div>
-      )}
+      </div>
 
-      {/* Draggable Divider (visible in both pane mode) */}
-      {currentActivePane === 'both' && (
-        <div
-          className="anwc-split-divider"
-          data-testid="split-divider"
-          onMouseDown={handleMouseDown}
-          data-dragging={isDragging}
-          title="Drag to resize panes"
-        >
-          {/* Preset Buttons Popover / Handle */}
-          <div
-            className="anwc-divider-handle"
-          />
+      {/* Draggable Divider */}
+      <div
+        className="anwc-split-divider"
+        data-testid="split-divider"
+        onMouseDown={handleMouseDown}
+        data-dragging={isDragging}
+        title="Drag to resize panes"
+      >
+        <div className="anwc-divider-handle" />
 
-          <div
-            className="anwc-divider-presets"
-          >
+        <div className="anwc-divider-presets">
+          {presets.map(([ratio, label]) => (
             <button
+              key={label}
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                handlePresetSelect(0.5);
+                handlePresetSelect(ratio);
               }}
-              title="50 / 50 Split"
-              aria-pressed={currentRatio === 0.5}
+              title={`${label.replace('/', ' / ')} Split`}
+              aria-pressed={currentRatio === ratio}
             >
-              50/50
+              {label}
             </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handlePresetSelect(0.7);
-              }}
-              title="70 / 30 Split"
-              aria-pressed={currentRatio === 0.7}
-            >
-              70/30
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handlePresetSelect(0.3);
-              }}
-              title="30 / 70 Split"
-              aria-pressed={currentRatio === 0.3}
-            >
-              30/70
-            </button>
-          </div>
+          ))}
         </div>
-      )}
+      </div>
 
       {/* Right Pane (X-Ray Canvas) */}
-      {currentActivePane !== 'left' && (
-        <div
-          className="anwc-split-pane anwc-split-pane-right"
-          data-testid="split-pane-right"
-          style={{
-            width: widths.right,
-            height: '100%',
-            position: 'relative',
-            overflow: 'hidden',
-            pointerEvents: isDragging ? 'none' : 'auto'
-          }}
-        >
-          <span className="anwc-pane-caption">What ANWC measured</span>
-          <div
-            className="anwc-split-pane-inner"
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: zoom === 1 ? 0 : `${(100 - 100 / zoom) / 2}%`,
-              width: zoom === 1 ? '100%' : `${100 / zoom}%`,
-              height: zoom === 1 ? '100%' : `${100 / zoom}%`,
-              transform: zoom === 1 ? undefined : `scale(${zoom})`,
-              transformOrigin: zoom === 1 ? undefined : 'top center'
-            }}
-          >
-            {rightChild}
-          </div>
+      <div
+        className="anwc-split-pane anwc-split-pane-right"
+        data-testid="split-pane-right"
+        style={{
+          width: widths.right,
+          height: '100%',
+          position: 'relative',
+          overflow: 'hidden',
+          pointerEvents: isDragging ? 'none' : 'auto'
+        }}
+      >
+        <span className="anwc-pane-caption">What ANWC measured</span>
+        <div className="anwc-split-pane-inner" style={stageStyle}>
+          {rightChild}
         </div>
-      )}
+      </div>
     </div>
   );
 }

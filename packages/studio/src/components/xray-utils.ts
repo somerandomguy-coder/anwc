@@ -14,25 +14,6 @@ export interface SampleWithNode extends HitSample {
 }
 
 /**
- * Maps raycast sample results to color hex values.
- * - 'target-or-descendant' -> '#22c55e' (green)
- * - 'blocked' -> '#ef4444' (red)
- * - 'no-target' -> '#f59e0b' (amber)
- */
-export function mapSampleColor(result: 'target-or-descendant' | 'blocked' | 'no-target' | string): string {
-  switch (result) {
-    case 'target-or-descendant':
-      return '#22c55e';
-    case 'blocked':
-      return '#ef4444';
-    case 'no-target':
-      return '#f59e0b';
-    default:
-      return '#94a3b8';
-  }
-}
-
-/**
  * Extracts target and blocker bounding boxes and nodes for the active finding.
  */
 export function computeXRayBoundingBoxes(

@@ -35,8 +35,6 @@ export interface GroundTruthPaneProps {
   activeFindingBox?: Rect | null;
   activeFinding?: Finding | null;
   snapshot?: Snapshot | null;
-  zoom?: number;
-  transformOrigin?: string;
   className?: string;
   style?: React.CSSProperties;
   /** Health check used before loading the iframe. Defaults to the studio server API. */
@@ -120,8 +118,6 @@ export function GroundTruthPane({
   activeFindingBox,
   activeFinding,
   snapshot,
-  zoom = 1,
-  transformOrigin = 'top center',
   className = '',
   style,
   checkTarget = fetchTargetStatus,
@@ -180,15 +176,13 @@ export function GroundTruthPane({
         ...style
       }}
     >
-      {/* Scaled viewport canvas container */}
+      {/* Viewport canvas container (SplitView applies the zoom) */}
       <div
         className="anwc-ground-truth-canvas"
         data-testid="ground-truth-canvas"
         style={{
           width: `${viewport.width}px`,
           height: `${viewport.height}px`,
-          transform: zoom === 1 ? undefined : `scale(${zoom})`,
-          transformOrigin: zoom === 1 ? undefined : transformOrigin,
           position: 'relative',
           flexShrink: 0,
           backgroundColor: 'var(--anwc-surface)',

@@ -172,7 +172,6 @@ input:focus-visible,
 
 .anwc-muted { color: var(--anwc-fg-muted); }
 .anwc-italic { font-style: italic; }
-.anwc-mono { font-family: var(--anwc-font-mono); }
 .anwc-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }

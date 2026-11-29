@@ -229,7 +229,7 @@ export function compareRepairs(
   const targetMatches: TargetMatch[] = [];
   const matchedAfterNodeIds = new Set<string>();
 
-  for (const [beforeNodeId, beforeNode] of beforeTargets.entries()) {
+  for (const beforeNode of beforeTargets.values()) {
     const key = beforeNode.semanticKey;
     if (key) {
       const bCount = beforeKeyCounts.get(key) || 0;

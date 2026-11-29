@@ -2,11 +2,9 @@ import { z } from 'zod';
 import {
   nodeRefSchema,
   rectSchema,
-  sourceRefSchema,
-  type Rect,
-  type SourceRef
+  sourceRefSchema
 } from '@anwc/protocol';
-import { REPORT_SCHEMA_VERSION, reportSummarySchema, type ReportSummary } from './schema.js';
+import { REPORT_SCHEMA_VERSION, reportSummarySchema } from './schema.js';
 
 export const queryFilterSchema = z.object({
   code: z.string().optional(),
