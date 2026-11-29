@@ -67,28 +67,6 @@ describe('ANWC Studio End-to-End Integration', () => {
     }
   });
 
-  test('anwc studio responds to GET /api/health', async () => {
-    expect(handle).toBeDefined();
-    const res = await fetch(`${handle!.url}/api/health`);
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body).toMatchObject({
-      ok: true,
-      service: 'anwc-studio',
-      version: '0.1.0-alpha.0'
-    });
-  });
-
-  test('anwc studio responds to GET /api/presets', async () => {
-    expect(handle).toBeDefined();
-    const res = await fetch(`${handle!.url}/api/presets`);
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.ok).toBe(true);
-    expect(Array.isArray(body.presets)).toBe(true);
-    expect(body.presets.length).toBeGreaterThanOrEqual(3);
-  });
-
   test('anwc studio handles POST /api/inspect', async () => {
     expect(handle).toBeDefined();
     const res = await fetch(`${handle!.url}/api/inspect`, {

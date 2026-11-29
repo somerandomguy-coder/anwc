@@ -1,14 +1,6 @@
 import type { DiffReport } from './diff-schema.js';
 import { VERDICT_REASON_TEXT } from './verdict-schema.js';
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+import { escapeHtml } from './render-utils.js';
 
 function escapeJsonForScript(json: string): string {
   return json.replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
