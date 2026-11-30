@@ -6,6 +6,26 @@ Last updated: 2026-11-30, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-11-30 — Cleanup, property tests and speed work merged
+
+- Merged `cleanup/smaller`, `test/properties` and `perf/faster` into `main`, in that order. Conflicts were only in docs, `package.json` (cleanup removed a root devDependency where the property branch added `fast-check`) and the lockfile, which was regenerated (`npm ci --dry-run` exit 0). Added `zod` to `packages/cli` dependencies (the CLI imported it without declaring it).
+- The two branches stopped by the usage limit were finished here: their tests run for the first time and pass, and the run counts written in INVARIANTS match the tests.
+- Windows 11, PowerShell, Node 24.18: `npm run build` 0, `npm run typecheck` 0; property files 64/64 in 5.3 s; full `npx vitest run` 485/485, 35 files, 104 s; `$env:CI='1'; npx playwright test` 63/63; `npm run demo` 0 (VERIFIED); `npm run demo:cheat` 0 (rejected); doc-drift 5/5.
+
+Speed, measured on the same machine (medians; `node packages/cli/dist/main.js`, shop on 4175, `/lab?case=blocked-checkout`):
+
+| What | Before | After |
+| --- | --- | --- |
+| Full unit suite | 258 s | 104 s |
+| `tests/unit/benchmark.test.ts` | 247 s | 100 s |
+| `tests/unit/check-baseline.test.ts` | 70 s | 40 s |
+| One `inspect` | ~640 ms | ~640 ms (browser launch dominates; capture work is ~34 ms) |
+| 10 viewports as 10 runs | 6.8 s | 6.8 s |
+| 10 viewports in one batch | not possible | 2.3 s (browser launch 281 ms) |
+| 10 viewports, `--concurrency 4` | not possible | 1.2 s |
+
+The 90 s target for the unit suite was not met; `benchmark.test.ts` is still 100 s of it because its grading tests install packages and start dev servers.
+
 ## 2026-11-30 — Faster, smaller, property tests: started, not merged
 
 - Three agents worked from `main` at `40f0e27`. `cleanup/smaller` finished and verified itself (Windows, Node 24: typecheck, build, unit 409/409, Playwright 57/57, both demos). `perf/faster` (multi-capture `inspect`, lazy Playwright, test-suite speedups) and `test/properties` (bug ledger, invariants, fast-check property tests, fixes for seven issues the properties found) were stopped by a usage limit and saved as unverified work-in-progress commits. All three branches are pushed and unmerged; state and next steps are in [NEXT_SESSION](NEXT_SESSION.md).

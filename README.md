@@ -76,6 +76,7 @@ Typical commands, from the repository root:
 
 ```bash
 npm run anwc -- inspect "http://127.0.0.1:5173/" --viewport 390x844 --format text
+npm run anwc -- inspect "http://127.0.0.1:5173/" --viewport 390x844,768x1024,1440x900 --format text
 npm run anwc -- inspect "http://127.0.0.1:5173/" --viewport 390x844 --format json --output before.json
 npm run anwc -- report before.json --format html --output report.html
 npm run anwc -- check states.json --baseline artifacts/before --output artifacts/after

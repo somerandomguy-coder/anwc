@@ -9,6 +9,7 @@ ANWC is a development-only verifier for React/Vite UIs. A Vite plugin stamps eac
 | Capability | Command or place | Notes |
 | --- | --- | --- |
 | Inspect a page | `anwc inspect URL` | Nine rules: overflow, ancestor clipping, text clipping, line budget, expected-visible-but-hidden, outside viewport, unsupported visibility, pointer fully and partially blocked. Findings name the source line of the element and of its blocker. |
+| Several sizes or pages in one run | `anwc inspect URL --viewport 390x844,1440x900` | One browser for every URL × viewport target, each capture in its own context; `InspectBatch 0.1` ([§11](PROTOCOL.md)). Ten sizes: 2.3 s in one run (1.2 s with `--concurrency 4`) instead of 6.8 s as ten runs. |
 | Agent output | `--format json` | One `Envelope 0.1` per command with closed error codes and retry safety ([PROTOCOL §7](PROTOCOL.md)). Capture-scoped references (`c_<hash>:n34`) refuse stale or ambiguous lookups ([§10](PROTOCOL.md)). |
 | Reports | `anwc report` | Offline HTML and Markdown, compact summary and detail queries. |
 | Replay declared states | `anwc check MANIFEST` | Navigate, click, fill, scroll, wait, capture; behaviour assertions. |
@@ -21,7 +22,7 @@ ANWC is a development-only verifier for React/Vite UIs. A Vite plugin stamps eac
 ## Evidence
 
 - CI on every push to `main`: Windows and Ubuntu 24.04, Node 20 and 22, typecheck, build, package audit, unit tests, browser tests, and both demos.
-- Last full local run (Windows, Node 24.18, 2026-11-25): 418 unit tests and 57 browser tests passed.
+- Last full local run (Windows, Node 24.18, 2026-11-30, after merging the cleanup, property-test and speed branches): 485 unit tests in 104 s (258 s before the speed work) and 63 browser tests passed, plus both demos.
 - Each of the nine rules is checked against an independent browser oracle with a planted defect, a healthy control and edge cases; disabling a rule fails the suite.
 - 2026-11-30 cleanup (branch `cleanup/smaller`): the studio's recorded examples are one JSON file instead of two identical 366 KB modules, dead studio code and the 7 tests that only covered it are gone, copy-pasted report and studio helpers are shared, and the CLI bundle is built from source so it cannot keep stale modules. Behaviour and output formats are unchanged. Windows, Node 24.18: 409 unit tests (was 418; 9 removed, listed in [HISTORY](HISTORY.md)) and 57 browser tests passed, both demos passed.
 - Dependencies were updated within their major versions on 2026-11-30 (Vite 6.4.6, Vitest 3.2.7, Playwright 1.65.1); `npm audit` still lists Vitest and Zod advisories that need major upgrades (Vitest 5, Zod 4). They affect development tooling only.
@@ -31,7 +32,7 @@ ANWC is a development-only verifier for React/Vite UIs. A Vite plugin stamps eac
 ## Limits
 
 - React with Vite, Chromium, development builds. Arbitrary websites are out of scope; `--runtime-only` is experimental and has no source lines.
-- One screen size and one state per capture. Continuous animation gives an unsettled capture, never a clean one.
+- One state per capture; several screen sizes need a batch run, which samples the sizes you list rather than every width. Continuous animation gives an unsettled capture, never a clean one.
 - Paint isn't measured (white on white counts as visible); canvas and closed shadow roots aren't inspected; pages with visible iframes or open shadow roots are marked incomplete (`inspect` exits 3).
 - The tap test samples up to 25 interior points, so a thin strip at a control's edge can be missed. Clips under about 2 px inside a CSS-zoomed scroller can be missed.
 - `verified` covers pointer findings proven by a click; other rule kinds stay `unverified(behavior_not_provable)`.

@@ -1,45 +1,14 @@
 # Next session: new agent-native tools
 
-A brief for starting a fresh session. Finish the in-flight work first, then start the new-tools prompt below.
+A brief for starting a fresh session. Paste the prompt below into a new chat in this repository.
 
-## First: finish the in-flight work (logged 2026-11-30)
+## Done before this round (2026-11-30)
 
-Three branches were started on 2026-11-30 from `main` at `40f0e27`. All are pushed to GitHub and none is merged.
+The cleanup, property-test and speed branches are merged into `main` and verified (see HISTORY, 2026-11-30). Useful for the new tools:
 
-| Branch | State | What's in it | What's left |
-| --- | --- | --- | --- |
-| `cleanup/smaller` | **Done and verified** by its agent: typecheck, build, unit 409/409, Playwright 57/57, both demos, doc-drift 5/5 (Windows, Node 24) | One shared recorded-captures JSON instead of two identical 366 KB files; dead studio code removed (knip); shared report escape helpers; CLI bundle built from `src` (fixes stale modules in the bundle); unused root devDependency removed. −17% bytes, −2.5% lines. 9 tests removed: 7 only covered deleted code, 2 duplicated `studio-server.test.ts`. | Merge. Also add `zod` to `packages/cli/package.json` dependencies (the CLI imports it but doesn't declare it). |
-| `perf/faster` | **Partly done, last commit unverified** | Committed: `inspect` takes several URLs and a viewport list (`--viewport 390x844,1440x900`, `--concurrency N`) with one browser, `InspectBatch 0.1` in the envelope (PROTOCOL §11); captures transferred as JSON text; Playwright imported only by commands that need a browser; new `tests/unit/inspect-batch.test.ts`. WIP commit: test-suite speedups (`maxConcurrency: 2`, shared setup in `benchmark.test.ts` and `check-baseline.test.ts`, faster benchmark prepare/subject), QUICKSTART and PROTOCOL text. | Run the full suite; produce the before/after timing table (baseline: full Vitest ~250 s, `benchmark.test.ts` ~247 s, `inspect` ~580 ms warm with ~34 ms of capture work); measure N=10 batch captures against 10 separate runs; finish QUICKSTART's "several screen sizes" section; STATUS and HISTORY. |
-| `test/properties` | **Mostly written, unverified** | `fast-check` added; `docs/BUG_LEDGER.md` (every fixed bug, with the property that catches it) and `docs/INVARIANTS.md` (invariants with an honest evidence level each); six `tests/unit/*.property.test.ts` files and `tests/browser/geometry.property.spec.ts`; shared arbitraries in `tests/property/`. Fixes for bugs the properties found, see below. | Run the property files, the full suite and the browser spec; check the run counts in INVARIANTS match the tests; finish STATUS, HISTORY and the AGENTS.md links. |
-
-**Bugs the property tests found** (fixed on `test/properties`, not yet verified by a full run):
-
-- **N1 `lineCount`:** one line of mixed font sizes (a large `$9` inside smaller text) counted as 2 lines, giving a false `TEXT_LINE_BUDGET_EXCEEDED`.
-- **N2 clip box under CSS `zoom`:** a rounded `clientLeft` was taken for a left scrollbar, so 14 of 40 generated zoomed scrollers were falsely `CLIPPED_BY_ANCESTOR`.
-- **N3 `diff`:** comparing a capture with an unchanged re-capture reported `new_finding` and `regressions-introduced` when the target had no author key and no source (every `--runtime-only` capture).
-- **N4 agent text:** Unicode line breaks such as NEL (U+0085) in page text could start a new line in text reports and the studio agent brief, breaking the "untrusted text stays on one quoted line" rule.
-- **N5, N6:** doc drift. STATUS and README said a disabled target is `contradicted` (it is `unverified(measurement_unsupported)`), and PROTOCOL §10 still said the studio SHA-256 shim isn't SHA-256.
-- **N7, recorded, not fixed:** two captures whose hashes share the first 8 hex digits accept each other's capture-scoped refs. The refs need more hash digits.
-
-**Merge order suggestion:** `cleanup/smaller`, then `test/properties`, then `perf/faster`. Expect conflicts in `packages/cli/scripts/bundle.js` (cleanup and perf made the same fix), `docs/STATUS.md`, `docs/HISTORY.md` and `docs/PROTOCOL.md`. After merging, run `npm ci`, `npm run build`, `npm run typecheck`, the full `npx vitest run` and `$env:CI='1'; npx playwright test` from PowerShell, plus both demos, then push and check CI.
-
-**Decision for you:** the only way to get near "half the codebase" is removing the evaluator (`packages/benchmark`, ~2.9k lines of code, ~1.2k lines of tests, ~190 KB of `bench/` data, two docs), which is the tooling for ever measuring agent benefit. Smaller optional cuts listed by the cleanup agent: studio overlay blend modes (~120 lines), the no-URL blueprint fallback (~110), `diff` renderers (324 plus tests), HTML/Markdown reports (417).
-
-Resume prompt for this step:
-
-```text
-You're working on ANWC. Read AGENTS.md and docs/NEXT_SESSION.md ("First: finish the in-flight work").
-Three branches are pushed and unmerged: cleanup/smaller (verified), test/properties and perf/faster
-(both unverified WIP). Fetch them, finish what the table says is left on each, then merge them into main
-in the suggested order, resolving conflicts. Run npm ci, build, typecheck, the full unit suite and the
-full Playwright suite from PowerShell with CI=1, and both demos. Record before/after timings and the
-property-test results honestly in STATUS and HISTORY, and push to main only when everything passes.
-I'm the only developer: you may push tested work straight to main.
-```
-
-## Then: new agent-native tools
-
-Paste the prompt below into a new chat in this repository.
+- `anwc inspect` can capture many URLs and viewports with one browser (`--viewport 390x844,1440x900`, `--concurrency N`, `InspectBatch 0.1` in PROTOCOL §11). A breakpoint finder can build on it.
+- Property tests use fast-check with shared arbitraries in `tests/property/`; follow the same seed and scale policy (`tests/property/config.ts`).
+- Known open item: capture-scoped refs use 8 hex digits, so two captures whose hashes share them accept each other's refs (BUG_LEDGER N7).
 
 ## Prompt
 
