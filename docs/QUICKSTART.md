@@ -100,6 +100,14 @@ Options:
 
 Without `--output`, JSON stdout is a result envelope: `{"version":"0.1","ok":true,"command":"inspect","data":<snapshot>}`, or `{"version":"0.1","ok":false,"command":"inspect","error":{"code":"RUNTIME_MISSING",...}}` on failure. Exit codes: `0` ok, `1` error or `--fail-on` match, `2` usage error, `3` incomplete or unsettled capture. See [PROTOCOL §7](PROTOCOL.md).
 
+### 4.3. Several Screen Sizes or Pages in One Run
+
+```bash
+npx anwc inspect "http://127.0.0.1:5173/" --viewport 390x844,768x1024,1440x900 --format json --output artifacts/sizes.json
+```
+
+A comma-separated `--viewport` list, several URLs, or both, capture every URL at every size with one browser launch. Each capture still gets a fresh browser context and a fresh navigation. `data` is then an `InspectBatch` (`captures[]`, each with its own Snapshot or error, plus `summary`) instead of a single Snapshot; text output prints each capture under an `[i/N] URL WxH` line. `--concurrency N` (1 to 8, default 1) runs that many captures at once. See [PROTOCOL §11](PROTOCOL.md).
+
 ---
 
 ## 5. Generating Offline Reports (`anwc report`)
