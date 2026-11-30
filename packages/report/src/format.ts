@@ -3,9 +3,15 @@ import type { Report, ReportFinding } from './schema.js';
 
 export const MIN_TEXT_BUDGET = 80;
 
-function printable(value: string): string {
-  return value.replace(/[\u0000-\u001f\u007f]/g, (c) => `\\u${c.codePointAt(0)!.toString(16).padStart(4, '0')}`);
+/**
+ * One line of untrusted text: C0 and C1 controls (including NEL), DEL and the Unicode line and
+ * paragraph separators are escaped as `\uXXXX`, so page text can never start a new line.
+ */
+export function printableLine(value: string): string {
+  return value.replace(/[\u{0}-\u{1f}\u{7f}-\u{9f}\u{2028}\u{2029}]/gu, (c) => `\\u${c.codePointAt(0)!.toString(16).padStart(4, '0')}`);
 }
+
+const printable = printableLine;
 
 function truncateLabel(label: string, maxLen = 120): string {
   const clean = printable(label);
@@ -131,7 +137,7 @@ export function formatReportText(report: Report, options?: { limit?: number; max
     if (shownCount >= limit) break;
 
     const groupHeader = group.relation.kind !== 'independent'
-      ? `RELATION ${group.relation.label} [${group.findings.length} affected instances]\n  note: ${group.relation.note}`
+      ? `RELATION ${printable(group.relation.label)} [${group.findings.length} affected instances]\n  note: ${group.relation.note}`
       : null;
 
     let groupHeaderAdded = false;

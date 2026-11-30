@@ -1,4 +1,5 @@
 import type { DiffReport } from './diff-schema.js';
+import { printableLine } from './format.js';
 import { VERDICT_REASON_TEXT } from './verdict-schema.js';
 
 export function formatDiffText(diff: DiffReport): string {
@@ -16,20 +17,20 @@ export function formatDiffText(diff: DiffReport): string {
   lines.push(`Finding verdicts: ${v.verified} verified, ${v.unverified} unverified, ${v.contradicted} contradicted`);
 
   if (!diff.compatibility.comparable) {
-    lines.push('\n[!] COMPARISON INCOMPATIBLE');
+    lines.push('', '[!] COMPARISON INCOMPATIBLE');
     for (const reason of diff.compatibility.reasons) {
       lines.push(`  - ${reason}`);
     }
-    return lines.join('\n');
+    return lines.map(printableLine).join('\n');
   }
 
-  lines.push('\nSummary:');
+  lines.push('', 'Summary:');
   lines.push(`  Verified Fixed: ${diff.summary.verifiedFixed}`);
   lines.push(`  Persistent:     ${diff.summary.persistent}`);
   lines.push(`  New Findings:   ${diff.summary.newFindings}`);
   lines.push(`  Inconclusive:   ${diff.summary.inconclusive}`);
 
-  lines.push('\nFindings Comparison:');
+  lines.push('', 'Findings Comparison:');
   for (const f of diff.findings) {
     const icon =
       f.status === 'verified-fixed'
@@ -53,5 +54,6 @@ export function formatDiffText(diff: DiffReport): string {
     }
   }
 
-  return lines.join('\n');
+  // Each entry is one line; labels, keys and messages are page text, so none may break it.
+  return lines.map(printableLine).join('\n');
 }

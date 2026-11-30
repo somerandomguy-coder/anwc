@@ -103,7 +103,7 @@ function labelFor(element: Element, limit: number): Pick<Measurement, 'label' | 
 }
 
 /** Whether `content-visibility` applies: it needs a principal box that size containment applies to. */
-function contentVisibilityApplies(display: string): boolean {
+export function contentVisibilityApplies(display: string): boolean {
   if (display === 'none' || display === 'contents' || display === 'inline' || display.startsWith('ruby')) return false;
   return !display.startsWith('table-') || display === 'table-cell' || display === 'table-caption';
 }
@@ -220,7 +220,7 @@ function observeGeometry(): GeometryObservation {
 }
 
 /** Elements that appeared, disappeared or moved/resized by more than 1 CSS px between two frames. */
-function movingElements(before: GeometryObservation, after: GeometryObservation): Element[] {
+export function movingElements(before: GeometryObservation, after: GeometryObservation): Element[] {
   const moving = [...before.keys()].filter((element) => !after.has(element));
   for (const [element, next] of after) {
     const previous = before.get(element);

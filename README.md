@@ -64,7 +64,7 @@ flowchart LR
 2. **Measure.** Playwright opens the page in Chromium. The collector records every element's box, which ancestors clip it, its text line rectangles, whether it's hidden, and, for clickable elements, what `document.elementFromPoint` returns at up to 25 points inside it.
 3. **Judge.** Nine deterministic rules turn measurements into findings. No model is involved.
 4. **Report.** One JSON envelope per command for agents; text, offline HTML and Markdown, and the Studio for people.
-5. **Verify.** `anwc check` replays declared steps. With `--baseline`, a finding is `verified` only if the same element is still there, its finding is gone, and an unforced click on that element turned an assertion from failing to passing. Hidden, deleted or disabled targets are `contradicted`; anything short of proof is `unverified` with a reason.
+5. **Verify.** `anwc check` replays declared steps. With `--baseline`, a finding is `verified` only if the same element is still there, its finding is gone, and an unforced click on that element turned an assertion from failing to passing. Hidden or deleted targets are `contradicted`, a disabled target is never `verified`, and anything short of proof is `unverified` with a reason.
 
 ## Use it
 

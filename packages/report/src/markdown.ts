@@ -11,7 +11,8 @@ function escapeMarkdown(text: unknown): string {
   if (text === null || text === undefined) return '';
   return String(text)
     .replace(/\|/g, '\\|')
-    .replace(/\r?\n/g, ' ');
+    // Every Unicode line terminator, not only \n: page text must not start a Markdown line.
+    .replace(/\r\n|[\n\v\f\r\u{85}\u{2028}\u{2029}]/gu, ' ');
 }
 
 export function renderReportMarkdown(report: Report, options: ReportMarkdownOptions = {}): string {

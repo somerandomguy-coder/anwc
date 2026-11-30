@@ -14,7 +14,7 @@ function unknown(reason: string): Assessment<ClipValue> {
  * Coordinate noise tolerance. Chromium layout units are 1/64 CSS px, so any real clip
  * loses at least 0.0156px; differences below this are floating-point noise, not clipping.
  */
-const EDGE_TOLERANCE = 0.01;
+export const EDGE_TOLERANCE = 0.01;
 
 /**
  * Space a classic scrollbar takes out of the padding box on one axis.
@@ -22,7 +22,7 @@ const EDGE_TOLERANCE = 0.01;
  * from the fractional padding box recovers an integer scrollbar size. An axis that cannot have a
  * scrollbar has no gutter, whatever the rounding says.
  */
-function scrollbarSize(padding: number, client: number, possible: boolean, zoom: number): number {
+export function scrollbarSize(padding: number, client: number, possible: boolean, zoom: number): number {
   if (!possible) return 0;
   // Under CSS zoom the client size is rounded before scaling, so it is uncertain by half a zoomed
   // pixel. Take the smallest scrollbar that fits: never invent a clip, at the cost of missing a
@@ -30,6 +30,18 @@ function scrollbarSize(padding: number, client: number, possible: boolean, zoom:
   const size = zoom === 1 ? Math.round(padding - client) : Math.floor(padding - client - zoom / 2);
   // A 1px difference is indistinguishable from pixel snapping of the integer client size.
   return size > 1 ? size : 0;
+}
+
+/**
+ * How far the vertical scrollbar pushes the clip box's left edge: the whole scrollbar when it is on
+ * the left (RTL), else 0. clientLeft includes a left scrollbar but is rounded to whole unzoomed
+ * pixels, so under CSS zoom `clientLeft * zoom - border` is off by up to zoom/2 (a 1px border at
+ * zoom 1.75 reads as 0.75px of "scrollbar"); only a difference near the scrollbar's own size counts.
+ * A reserved gutter without a scrollbar (`overflow: hidden; scrollbar-gutter: stable`) has
+ * `vertical` 0 and is not cut: Chromium clips at the padding edge.
+ */
+export function leftScrollbarOffset(clientLeftScaled: number, borderLeft: number, vertical: number): number {
+  return vertical > 0 && clientLeftScaled - borderLeft > vertical / 2 ? vertical : 0;
 }
 
 function canScroll(overflow: string): boolean {
@@ -52,9 +64,7 @@ function clipBox(element: HTMLElement): Rect {
   const paddingHeight = Math.max(0, rect.height - borderTop - border(style.borderBottomWidth));
   const vertical = scrollbarSize(paddingWidth, element.clientWidth * zoom, canScroll(style.overflowY), zoom);
   const horizontal = scrollbarSize(paddingHeight, element.clientHeight * zoom, canScroll(style.overflowX), zoom);
-  // clientLeft includes a scrollbar on the left edge (RTL). A reserved gutter without a scrollbar
-  // (`overflow: hidden; scrollbar-gutter: stable`) is not cut: Chromium clips at the padding edge.
-  const left = Math.min(vertical, Math.max(0, Math.round(element.clientLeft * zoom - borderLeft)));
+  const left = leftScrollbarOffset(element.clientLeft * zoom, borderLeft, vertical);
   return {
     x: rect.left + borderLeft + left,
     y: rect.top + borderTop,
@@ -76,7 +86,7 @@ function unsupported(element: Element): string | null {
   return null;
 }
 
-function applyAxis(rect: Rect, clip: Rect, x: boolean, y: boolean): Rect | null {
+export function applyAxis(rect: Rect, clip: Rect, x: boolean, y: boolean): Rect | null {
   const rectRight = rect.x + rect.width;
   const rectBottom = rect.y + rect.height;
   const clipRight = clip.x + clip.width;
@@ -95,7 +105,7 @@ function applyAxis(rect: Rect, clip: Rect, x: boolean, y: boolean): Rect | null 
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-function fraction(original: Rect, clipped: Rect | null): number {
+export function fraction(original: Rect, clipped: Rect | null): number {
   const total = original.width * original.height;
   if (total <= 0 || clipped === null) return 0;
   return Math.min(1, (clipped.width * clipped.height) / total);

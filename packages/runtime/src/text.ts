@@ -34,12 +34,21 @@ function inlineTextNodes(element: Element): Text[] {
   return result;
 }
 
-function lineCount(rects: Rect[]): number {
-  const rows: number[] = [];
+/**
+ * Approximate rendered lines. Two fragments share a line when their centres are close, or when
+ * their vertical spans overlap by most of the shorter one: runs of different font sizes on one line
+ * are baseline-aligned, so a small run's centre sits well below a large run's centre while lying
+ * inside its span. Consecutive lines overlap by that much only with a line advance under about
+ * 0.4 of the fragment height.
+ */
+export function lineCount(rects: Rect[]): number {
+  const rows: Array<{ center: number; top: number; bottom: number; height: number }> = [];
   for (const rect of [...rects].sort((a, b) => a.y - b.y || a.x - b.x)) {
     const center = rect.y + rect.height / 2;
     const tolerance = Math.max(1, rect.height * 0.35);
-    if (!rows.some((row) => Math.abs(row - center) <= tolerance)) rows.push(center);
+    const sameLine = (row: typeof rows[number]) => Math.abs(row.center - center) <= tolerance
+      || Math.min(row.bottom, rect.y + rect.height) - Math.max(row.top, rect.y) >= 0.6 * Math.min(row.height, rect.height);
+    if (!rows.some(sameLine)) rows.push({ center, top: rect.y, bottom: rect.y + rect.height, height: rect.height });
   }
   return rows.length;
 }

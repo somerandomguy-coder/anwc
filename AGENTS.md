@@ -16,6 +16,8 @@ ANWC is a development-only React/Vite JSX transform plus a Chromium collector, w
 | Finished plans, Phase 3 cards, launch and pitch material | [docs/archive/](docs/archive/) | Historical; not current guidance. |
 | Vocabulary and where each term lives in code | [docs/CONCEPTS.md](docs/CONCEPTS.md) | Use these words in code, folder names and docs. |
 | Past mistakes and their fixes | [docs/solutions/](docs/solutions/README.md) | Search the frontmatter before debugging something that looks familiar. |
+| Every fixed bug and the test that guards it | [docs/BUG_LEDGER.md](docs/BUG_LEDGER.md) | Add a row when you fix a bug: symptom, cause, the property that would have caught it, and the test. |
+| What the code relies on but does not state, with its evidence level | [docs/INVARIANTS.md](docs/INVARIANTS.md) | Property tests in `tests/unit/*.property.test.ts` and `tests/browser/*.property.spec.ts`; fixed seed by default, `ANWC_PROPERTY_SCALE` / `ANWC_PROPERTY_SEED` for a soak run. |
 
 ## Commands that exist
 

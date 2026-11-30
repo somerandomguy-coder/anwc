@@ -1,5 +1,8 @@
 import type { DiffReport } from './diff-schema.js';
 
+/** Page text (labels, keys, messages) must not start a Markdown line. */
+const oneLine = (text: string) => text.replace(/\r\n|[\n\v\f\r\u{85}\u{2028}\u{2029}]/gu, ' ');
+
 export function renderDiffMarkdown(diff: DiffReport): string {
   const lines: string[] = [];
 
@@ -52,17 +55,17 @@ export function renderDiffMarkdown(diff: DiffReport): string {
         ? 'Regression'
         : 'Inconclusive';
 
-    lines.push(`#### [${badge}] ${f.ruleCode} — \`${f.targetKey}\``);
-    lines.push(`- **Target**: \`<${f.target.tag}>\` "${f.target.label}"`);
+    lines.push(`#### [${badge}] ${f.ruleCode} — \`${oneLine(f.targetKey)}\``);
+    lines.push(`- **Target**: \`<${f.target.tag}>\` "${oneLine(f.target.label)}"`);
     if (f.target.source) {
-      lines.push(`- **Source**: \`${f.target.source.file}:${f.target.source.line}\``);
+      lines.push(`- **Source**: \`${oneLine(f.target.source.file)}:${f.target.source.line}\``);
     }
-    lines.push(`- **Verdict**: \`${f.verdict}\` (\`${f.reason}\`) — ${f.explanation}`);
+    lines.push(`- **Verdict**: \`${f.verdict}\` (\`${f.reason}\`) — ${oneLine(f.explanation)}`);
     if (f.beforeFinding) {
-      lines.push(`- **Before**: ${f.beforeFinding.message}`);
+      lines.push(`- **Before**: ${oneLine(f.beforeFinding.message)}`);
     }
     if (f.afterFinding) {
-      lines.push(`- **After**: ${f.afterFinding.message}`);
+      lines.push(`- **After**: ${oneLine(f.afterFinding.message)}`);
     }
     lines.push('');
   }
