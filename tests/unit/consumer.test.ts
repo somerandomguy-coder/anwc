@@ -346,7 +346,9 @@ if (rootElement) {
 
       // Run the installed anwc CLI binary shim in JSON mode
       const startJson = performance.now();
-      const { stdout: cliOutput } = await runInstalledCli(['inspect', devUrl, '--format', 'json'], consumerRoot);
+      // The first request to a fresh dev server can arrive while Vite is still pre-bundling React, so
+      // #root may be empty (and settled) at capture time; wait for the heading the assertions need.
+      const { stdout: cliOutput } = await runInstalledCli(['inspect', devUrl, '--format', 'json', '--ready-selector', 'h1'], consumerRoot);
       const latencyJsonMs = Math.round(performance.now() - startJson);
 
       const inspectEnvelope = envelopeOf(snapshotSchema).parse(JSON.parse(cliOutput));

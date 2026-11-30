@@ -22,6 +22,12 @@ Property files: `tests/unit/runtime-geometry.property.test.ts`, `diff.property.t
 | N6 | docs | PROTOCOL §10 said the studio's SHA-256 shim is not SHA-256 and its refs differ from the CLI's; it has been real SHA-256 since `e069113`. | Doc drift after the fix. | INV-SHA (the shim equals `node:crypto` for any string). | PROTOCOL §10 corrected. | P: `report.property` |
 | N7 | protocol refs (recorded, not fixed) | A capture-scoped ref from one capture resolves in another when their hashes share the first 8 hex digits: `title: "Fixture shop 15935"` and `"Fixture shop 133749"` both scope to `c_188a8838`. | The scope is 32 bits by design (PROTOCOL §10); a birthday search found the pair among 133,749 variants. | INV-REFS (stale refs are refused) holds only up to scope collisions. | Not changed: widening the scope is a protocol change. PROTOCOL §10 now says a ref is a guard against mistakes, not proof of identity. | P: pinned counterexample in `report.property` |
 
+## Found and fixed on 2026-12-01
+
+| # | Area | Symptom | Root cause | Property that caught it | Fix | Test |
+| --- | --- | --- | --- | --- | --- | --- |
+| N8 | test `consumer.test.ts` (intermittent CI failure) | The external-consumer test sometimes found no `h1` in its first `inspect` (CI: Linux Node 20 on `147ddf9`, both Windows jobs on `b4b906a`; passed on rerun commits and locally). | The first request to a freshly started Vite dev server can arrive while Vite is still pre-bundling React, so `#root` is empty when the capture runs, and an empty page is a settled, complete capture. | None: an intermittent timing race, seen only in CI. | The first `inspect` passes `--ready-selector h1`, the flag meant for exactly this; assertions unchanged. | E: `consumer.test` |
+
 ## Earlier fixed bugs
 
 | # | Date | Commit | Area | Symptom | Root cause | Property that would have caught it | Test |
@@ -84,9 +90,9 @@ Property files: `tests/unit/runtime-geometry.property.test.ts`, `diff.property.t
 
 | | Count |
 | --- | --- |
-| Bugs in the ledger | 60 (53 earlier, 7 found on 2026-11-30) |
+| Bugs in the ledger | 61 (53 earlier, 7 found on 2026-11-30, 1 on 2026-12-01) |
 | Guarded by a property test or exhaustive check | 32 (B01–B04, B07–B12, B14–B17, B20–B26, B28, B37–B39, N1–N7) |
-| Example tests only | 21 (B05, B06, B13, B18, B19, B27, B30–B34, B36, B43–B51) |
+| Example tests only | 22 (B05, B06, B13, B18, B19, B27, B30–B34, B36, B43–B51, N8) |
 | No automated guard (toolchain, platform, manual or doc-only) | 7 (B29, B35, B40–B42, B52, B53) |
 
 Partial cases are counted once, under their strongest guard: B16 and B28 also have example tests; B20's intent-stripping and key-move variants are example-only; B32 is counted as example; N5 and N6 are counted under their invariants, while the doc text itself has no automated check; N7 is a recorded counterexample, not a fix.

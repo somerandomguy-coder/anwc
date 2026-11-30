@@ -14,6 +14,7 @@ Last updated: 2026-12-01, Australia/Sydney. Entries are roughly newest first at 
 - **Oracles:** browser hit test for the paint-order model (160 generated stacking trees, 156 known, all agree) and for every what-if (stylesheet overrides in a fresh page); a stylesheet text search for the reported CSS lines; fresh-load `inspect` on both sides of both sweep edges; plain DOM geometry for the three near-misses.
 - **Local workspace:** `packages/protocol/test/fixtures.ts`, committed and imported by 20 test files, was missing from the working tree when the session started; it was restored from HEAD so the suite could run.
 - Windows 11, Node 24.18, PowerShell: `npm run test:integration` exit 0 in 152 s (typecheck; Vitest 38 files, 537 tests, 98 s; Playwright 74 passed in 30 s; build). New tests: `tests/unit/explain.test.ts` 18, `sweep.test.ts` 17, `align.test.ts` 17; `tests/browser/explain.spec.ts` 5, `explain.property.spec.ts` 1, `sweep.spec.ts` 2, `align.spec.ts` 3. `tests/unit/doc-drift.test.ts` now expects the three new commands. `npm run demo` 0, `npm run demo:cheat` 0, `npm run demo:tools` 0 (15 s). Linux evidence: the CI run for this commit.
+- CI on `b4b906a`: Linux jobs passed; both Windows jobs failed in `consumer.test.ts` (no `h1` in the first `inspect` of a fresh consumer dev server), the same intermittent failure as Linux Node 20 on `147ddf9`. Fixed in the follow-up commit by waiting for the heading (`--ready-selector h1`), BUG_LEDGER N8; local `consumer.test` + `doc-drift` 7/7.
 
 ## 2026-11-30 — Cleanup, property tests and speed work merged
 
