@@ -25,8 +25,6 @@ export interface AppProps {
   initialSelectedFindingId?: string | null;
   /** Optional initial overlay mode */
   initialOverlayMode?: boolean;
-  /** Optional initial split view ratio (default 0.5) */
-  initialSplitRatio?: number;
   /** Optional initial zoom scale ratio (default 1) */
   initialZoom?: number;
   /** Optional initial zoom mode (e.g. '100%', 'fit') */
@@ -107,7 +105,6 @@ export function App({
   initialPresetId,
   initialSelectedFindingId,
   initialOverlayMode = false,
-  initialSplitRatio = 0.5,
   initialZoom = 1,
   initialZoomMode = 'fit',
   className = '',
@@ -155,11 +152,12 @@ export function App({
   // State: viewport and zoom
   const [zoom, setZoom] = useState<number>(initialZoom);
   const [zoomMode, setZoomMode] = useState<string>(initialZoomMode);
-  const [splitRatio, setSplitRatio] = useState<number>(initialSplitRatio);
+  const [splitRatio, setSplitRatio] = useState<number>(0.5);
   const [overlayMode, setOverlayMode] = useState<boolean>(initialOverlayMode);
 
   // State: toast alert banner
   const [toast, setToast] = useState<{ id: string; message: string; type: 'error' | 'info' | 'success' } | null>(null);
+  const notify = (message: string, type: 'error' | 'info' | 'success') => setToast({ id: String(Date.now()), message, type });
 
   // Success and info notices clear themselves; errors stay until dismissed.
   useEffect(() => {
@@ -251,17 +249,23 @@ export function App({
     return typeof zoom === 'number' ? zoom : 1;
   }, [zoom, zoomMode, containerDimensions, overlayMode, splitRatio, frameViewport]);
 
+  // Show a new capture: clears any comparison pair unless one is given, selects its first finding.
+  const showSnapshot = (
+    next: Snapshot,
+    options: { presetId?: string; url?: string; pair?: { before: Snapshot; after: Snapshot } | null; findingId?: string | null } = {}
+  ) => {
+    setPair(options.pair ?? null);
+    setSnapshot(next);
+    setActivePresetId(options.presetId ?? null);
+    setUrl(options.url ?? next.page.url);
+    setSelectedFindingId(options.findingId !== undefined ? options.findingId : firstFindingId(next));
+    setHoveredSample(null);
+  };
+
   // Preset quick picker handler
   const handleSelectPreset = (presetId: string) => {
     const preset = STUDIO_PRESETS.find((p) => p.id === presetId);
-    if (preset) {
-      setPair(null);
-      setSnapshot(preset.snapshot);
-      setActivePresetId(preset.id);
-      setUrl(preset.snapshot.page.url);
-      setSelectedFindingId(firstFindingId(preset.snapshot));
-      setHoveredSample(null);
-    }
+    if (preset) showSnapshot(preset.snapshot, { presetId: preset.id });
   };
 
   // Viewport change handler: resizes the page frame only. The capture keeps its
@@ -299,11 +303,7 @@ export function App({
   const handleInspect = async (inspectUrl: string) => {
     const trimmed = inspectUrl.trim();
     if (!trimmed || !isValidTargetUrl(trimmed)) {
-      setToast({
-        id: String(Date.now()),
-        message: 'Please provide a valid http: or https: URL to inspect.',
-        type: 'error'
-      });
+      notify('Please provide a valid http: or https: URL to inspect.', 'error');
       return;
     }
 
@@ -335,24 +335,10 @@ export function App({
         previous.page.url === data.snapshot.page.url &&
         previous.page.viewport.width === data.snapshot.page.viewport.width &&
         previous.page.viewport.height === data.snapshot.page.viewport.height;
-      setPair(samePage ? { before: previous, after: data.snapshot } : null);
-      setSnapshot(data.snapshot);
-      setActivePresetId(null);
-      setUrl(trimmed);
-      setSelectedFindingId(firstFindingId(data.snapshot));
-      setHoveredSample(null);
-
-      setToast({
-        id: String(Date.now()),
-        message: `Inspection complete: ${countFindings(data.snapshot.findings?.length ?? 0)}.`,
-        type: 'success'
-      });
+      showSnapshot(data.snapshot, { url: trimmed, pair: samePage ? { before: previous, after: data.snapshot } : null });
+      notify(`Inspection complete: ${countFindings(data.snapshot.findings?.length ?? 0)}.`, 'success');
     } catch (err: any) {
-      setToast({
-        id: String(Date.now()),
-        message: `Inspection failed: ${err?.message || 'Connection error'}`,
-        type: 'error'
-      });
+      notify(`Inspection failed: ${err?.message || 'Connection error'}`, 'error');
     } finally {
       setIsInspecting(false);
     }
@@ -373,55 +359,24 @@ export function App({
         const result = parseUploadedSnapshotJson(content);
 
         if (result.type === 'snapshot') {
-          setPair(null);
-          setSnapshot(result.snapshot);
-          setActivePresetId(null);
-          setUrl(result.snapshot.page.url || '');
-          setSelectedFindingId(firstFindingId(result.snapshot));
-          setHoveredSample(null);
-
-          setToast({
-            id: String(Date.now()),
-            message: `Loaded snapshot "${result.snapshot.captureId || file.name}" with ${countFindings(result.snapshot.findings?.length ?? 0)}.`,
-            type: 'success'
-          });
+          showSnapshot(result.snapshot, { url: result.snapshot.page.url || '' });
+          notify(`Loaded snapshot "${result.snapshot.captureId || file.name}" with ${countFindings(result.snapshot.findings?.length ?? 0)}.`, 'success');
         } else if (result.type === 'report') {
           const reportFindings = extractFindings(result.report);
           if (result.snapshot) {
-            setPair(null);
-          setSnapshot(result.snapshot);
-            setActivePresetId(null);
-            setUrl(result.snapshot.page.url || '');
-            setSelectedFindingId(reportFindings[0]?.findingId ?? null);
-            setHoveredSample(null);
+            showSnapshot(result.snapshot, { url: result.snapshot.page.url || '', findingId: reportFindings[0]?.findingId ?? null });
           }
-          setToast({
-            id: String(Date.now()),
-            message: `Loaded report "${result.report.reportId}" with ${reportFindings.length} findings.`,
-            type: 'success'
-          });
+          notify(`Loaded report "${result.report.reportId}" with ${reportFindings.length} findings.`, 'success');
         } else if (result.type === 'diff') {
-          setToast({
-            id: String(Date.now()),
-            message: result.message,
-            type: 'info'
-          });
+          notify(result.message, 'info');
         }
       } catch (err: any) {
-        setToast({
-          id: String(Date.now()),
-          message: `Failed to load file: ${err?.message || 'Unknown error'}`,
-          type: 'error'
-        });
+        notify(`Failed to load file: ${err?.message || 'Unknown error'}`, 'error');
       }
     };
 
     reader.onerror = () => {
-      setToast({
-        id: String(Date.now()),
-        message: `FileReader error: ${reader.error?.message || 'Could not read file'}`,
-        type: 'error'
-      });
+      notify(`FileReader error: ${reader.error?.message || 'Could not read file'}`, 'error');
     };
 
     reader.readAsText(file);

@@ -1,14 +1,7 @@
-export interface ViewportDimensions {
+export interface Dimensions {
   width: number;
   height: number;
 }
-
-export interface ContainerDimensions {
-  width: number;
-  height: number;
-}
-
-export type SplitPaneMode = 'both' | 'left' | 'right';
 
 /**
  * Clamps a split ratio between min and max bounds (default 0.1 to 0.9)
@@ -22,42 +15,12 @@ export function clampSplitRatio(ratio: number, min = 0.1, max = 0.9): number {
   return Math.round(clamped * 100) / 100;
 }
 
-/**
- * Computes CSS percentage widths for left and right panes given
- * splitRatio, activePane selection, and overlayMode.
- */
-export function computePaneWidths(
-  splitRatio: number,
-  activePane: SplitPaneMode = 'both',
-  overlayMode = false
-): { left: string; right: string } {
-  if (overlayMode) {
-    return { left: '100%', right: '100%' };
-  }
-  if (activePane === 'left') {
-    return { left: '100%', right: '0%' };
-  }
-  if (activePane === 'right') {
-    return { left: '0%', right: '100%' };
-  }
-  const clamped = clampSplitRatio(splitRatio);
-  const leftPercent = Math.round(clamped * 100);
+/** CSS percentage widths for the left and right panes of the side-by-side view. */
+export function computePaneWidths(splitRatio: number): { left: string; right: string } {
+  const leftPercent = Math.round(clampSplitRatio(splitRatio) * 100);
   return {
     left: `${leftPercent}%`,
     right: `${100 - leftPercent}%`
-  };
-}
-
-/**
- * Computes integer pixel dimensions for a viewport scaled by zoom factor.
- */
-export function computeScaledDimensions(
-  viewport: ViewportDimensions,
-  zoom: number
-): ViewportDimensions {
-  return {
-    width: Math.round(viewport.width * zoom),
-    height: Math.round(viewport.height * zoom)
   };
 }
 
@@ -66,8 +29,8 @@ export function computeScaledDimensions(
  * container bounds with specified padding.
  */
 export function computeFitZoom(
-  viewport: ViewportDimensions,
-  container: ContainerDimensions,
+  viewport: Dimensions,
+  container: Dimensions,
   padding = 32
 ): number {
   if (

@@ -3,48 +3,6 @@ import type { Report, ReportFinding } from '@anwc/report';
 
 export type AnyFinding = Finding | ReportFinding;
 
-export type FindingFilterType = 'all' | 'critical' | 'pointer' | 'clipped' | 'actionable';
-
-/**
- * Filters findings based on category or severity filter.
- */
-export function filterFindings<T extends AnyFinding = Finding>(
-  findings: T[] | null | undefined,
-  filterType: FindingFilterType
-): T[] {
-  if (!findings || !Array.isArray(findings)) {
-    return [];
-  }
-
-  switch (filterType) {
-    case 'all':
-      return [...findings];
-    case 'critical':
-      return findings.filter((f) => f.severity === 'error');
-    case 'pointer':
-      return findings.filter((f) => {
-        const codeMatch = f.code.toUpperCase().includes('POINTER');
-        const kind = (f.evidence as { kind?: string } | undefined)?.kind;
-        return codeMatch || kind === 'pointer-blocked';
-      });
-    case 'clipped':
-      return findings.filter((f) => {
-        const codeUpper = f.code.toUpperCase();
-        const codeMatch = codeUpper.includes('CLIP') || codeUpper.includes('OVERFLOW');
-        const kind = (f.evidence as { kind?: string } | undefined)?.kind;
-        const kindMatch = kind === 'clipped-by-ancestor' ||
-          kind === 'horizontal-overflow' ||
-          kind === 'text-clipped' ||
-          kind === 'text-line-budget-exceeded';
-        return codeMatch || kindMatch;
-      });
-    case 'actionable':
-      return findings.filter((f) => !f.acknowledged && (f.severity === 'error' || f.severity === 'warning'));
-    default:
-      return [...findings];
-  }
-}
-
 /**
  * Formats a source location reference into file:line string.
  * Example: 'examples/shop/src/main.tsx:128'

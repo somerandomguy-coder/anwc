@@ -10,7 +10,9 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "composite": true,
+    "resolveJsonModule": true,
+    "rootDir": "..",
     "outDir": "./dist-types"
   },
-  "include": ["src/**/*"]
+  "include": ["src/**/*", "../cli/src/studio-recorded.json"]
 }

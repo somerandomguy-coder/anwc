@@ -3,7 +3,6 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   computeFitZoom,
-  computeScaledDimensions,
   clampSplitRatio,
   computePaneWidths
 } from '../../packages/studio/src/components/split-utils.js';
@@ -20,26 +19,13 @@ describe('Studio Split View & Scaling Utilities', () => {
     expect(clampSplitRatio(Number.NaN)).toBe(0.5);
   });
 
-  test('computes pane widths for side-by-side, single pane, and overlay modes', () => {
+  test('computes side-by-side pane widths', () => {
     // 50/50 default
-    expect(computePaneWidths(0.5, 'both', false)).toEqual({ left: '50%', right: '50%' });
+    expect(computePaneWidths(0.5)).toEqual({ left: '50%', right: '50%' });
     // 70/30 preset
-    expect(computePaneWidths(0.7, 'both', false)).toEqual({ left: '70%', right: '30%' });
+    expect(computePaneWidths(0.7)).toEqual({ left: '70%', right: '30%' });
     // 30/70 preset
-    expect(computePaneWidths(0.3, 'both', false)).toEqual({ left: '30%', right: '70%' });
-    // Left-only single pane
-    expect(computePaneWidths(0.5, 'left', false)).toEqual({ left: '100%', right: '0%' });
-    // Right-only single pane
-    expect(computePaneWidths(0.5, 'right', false)).toEqual({ left: '0%', right: '100%' });
-    // Overlay mode (both take 100% of viewport area stacked)
-    expect(computePaneWidths(0.5, 'both', true)).toEqual({ left: '100%', right: '100%' });
-  });
-
-  test('computes scaled dimensions correctly', () => {
-    const viewport = { width: 390, height: 844 };
-    expect(computeScaledDimensions(viewport, 1)).toEqual({ width: 390, height: 844 });
-    expect(computeScaledDimensions(viewport, 0.75)).toEqual({ width: 293, height: 633 });
-    expect(computeScaledDimensions(viewport, 0.5)).toEqual({ width: 195, height: 422 });
+    expect(computePaneWidths(0.3)).toEqual({ left: '30%', right: '70%' });
   });
 
   test('computes fit zoom based on container dimensions', () => {
@@ -190,31 +176,6 @@ describe('GroundTruthPane Component', () => {
     expect(html).toContain('anwc-blueprint-svg');
     expect(html).toContain('No Live Ground Truth URL');
   });
-
-  test('applies zoom scaling with top center transform origin when zoom is specified', () => {
-    const html = renderToStaticMarkup(
-      React.createElement(GroundTruthPane, {
-        url: 'http://localhost:3000/app',
-        viewport: defaultViewport,
-        zoom: 0.75
-      })
-    );
-
-    expect(html).toContain('transform:scale(0.75)');
-    expect(html).toContain('transform-origin:top center');
-  });
-
-  test('omits transform style when zoom is 1 (unscaled)', () => {
-    const html = renderToStaticMarkup(
-      React.createElement(GroundTruthPane, {
-        url: 'http://localhost:3000/app',
-        viewport: defaultViewport,
-        zoom: 1
-      })
-    );
-
-    expect(html).not.toContain('transform:scale(1)');
-  });
 });
 
 describe('SplitView Component', () => {
@@ -258,29 +219,6 @@ describe('SplitView Component', () => {
     expect(html30).toContain('width:30%');
     expect(html30).toContain('width:70%');
   });
-
-  test('supports single-pane toggling', () => {
-    const leftOnlyHtml = renderToStaticMarkup(
-      React.createElement(SplitView, {
-        left: dummyLeft,
-        right: dummyRight,
-        activePane: 'left'
-      })
-    );
-    expect(leftOnlyHtml).toContain('mock-left');
-    expect(leftOnlyHtml).not.toContain('mock-right');
-
-    const rightOnlyHtml = renderToStaticMarkup(
-      React.createElement(SplitView, {
-        left: dummyLeft,
-        right: dummyRight,
-        activePane: 'right'
-      })
-    );
-    expect(rightOnlyHtml).not.toContain('mock-left');
-    expect(rightOnlyHtml).toContain('mock-right');
-  });
-
   test('supports overlay mode with absolute positioning, opacity, and blend mode', () => {
     const html = renderToStaticMarkup(
       React.createElement(SplitView, {

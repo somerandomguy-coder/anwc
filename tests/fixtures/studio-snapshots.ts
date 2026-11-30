@@ -1,5 +1,4 @@
 import { snapshotSchema, type Snapshot, type RawCapture } from '../../packages/protocol/src/index.js';
-import type { StudioPreset } from '../../packages/studio/src/types.js';
 import { EXAMPLE_TARGETS } from '../../packages/studio/src/data/targets.js';
 
 const known = <T>(value: T) => ({ status: 'known' as const, value, method: 'computed', limitations: [] as string[] });
@@ -32,6 +31,9 @@ function createNode(overrides: Partial<RawCapture['nodes'][number]> & { nodeId: 
   };
 }
 
+const environment: Snapshot['environment'] = { browser: 'Chromium', browserVersion: '134.0.6998.35', compilerVersion: '0.1.0-alpha.0', runtimeVersion: '0.1.0-alpha.0' };
+const coverage: Snapshot['coverage'] = { complete: true, discoveredNodes: 4, inspectedNodes: 4, skippedNodes: 0, reasons: [], capabilities: ['rectangles', 'pointer-samples'], unsupportedFeatures: ['paint-visibility'] };
+
 export const shopBlockedSnapshot: Snapshot = {
   schemaVersion: '0.1',
   sessionId: 'session-preset-1',
@@ -46,26 +48,13 @@ export const shopBlockedSnapshot: Snapshot = {
     visualViewportScale: 1,
     scenario: 'shop-blocked-checkout'
   },
-  environment: {
-    browser: 'Chromium',
-    browserVersion: '134.0.6998.35',
-    compilerVersion: '0.1.0-alpha.0',
-    runtimeVersion: '0.1.0-alpha.0'
-  },
+  environment,
   readiness: {
     settled: true,
     waitMs: 50,
     reasons: ['network idle', 'two animation frames']
   },
-  coverage: {
-    complete: true,
-    discoveredNodes: 4,
-    inspectedNodes: 4,
-    skippedNodes: 0,
-    reasons: [],
-    capabilities: ['rectangles', 'pointer-samples'],
-    unsupportedFeatures: ['paint-visibility']
-  },
+  coverage: { ...coverage },
   timingsMs: { capture: 5, rules: 1, serialize: 2 },
   nodes: [
     createNode({
@@ -149,26 +138,13 @@ export const pricingAncestorClipSnapshot: Snapshot = {
     visualViewportScale: 1,
     scenario: 'pricing-ancestor-clip'
   },
-  environment: {
-    browser: 'Chromium',
-    browserVersion: '134.0.6998.35',
-    compilerVersion: '0.1.0-alpha.0',
-    runtimeVersion: '0.1.0-alpha.0'
-  },
+  environment,
   readiness: {
     settled: true,
     waitMs: 50,
     reasons: ['network idle', 'two animation frames']
   },
-  coverage: {
-    complete: true,
-    discoveredNodes: 4,
-    inspectedNodes: 4,
-    skippedNodes: 0,
-    reasons: [],
-    capabilities: ['rectangles', 'pointer-samples'],
-    unsupportedFeatures: ['paint-visibility']
-  },
+  coverage: { ...coverage },
   timingsMs: { capture: 4, rules: 1, serialize: 2 },
   nodes: [
     createNode({
@@ -231,89 +207,6 @@ export const pricingAncestorClipSnapshot: Snapshot = {
   ]
 };
 
-export const dashboardOutsideViewportSnapshot: Snapshot = {
-  schemaVersion: '0.1',
-  sessionId: 'session-preset-3',
-  captureId: 'capture-dashboard-outside-viewport',
-  capturedAt: '2026-11-05T00:00:00.000Z',
-  page: {
-    url: `${EXAMPLE_TARGETS.dashboard.origin}/?case=outside-save&variant=broken`,
-    title: 'Dashboard: Outside Viewport',
-    viewport: { width: 390, height: 844 },
-    scroll: { x: 0, y: 0 },
-    devicePixelRatio: 1,
-    visualViewportScale: 1,
-    scenario: 'dashboard-outside-viewport'
-  },
-  environment: {
-    browser: 'Chromium',
-    browserVersion: '134.0.6998.35',
-    compilerVersion: '0.1.0-alpha.0',
-    runtimeVersion: '0.1.0-alpha.0'
-  },
-  readiness: {
-    settled: true,
-    waitMs: 50,
-    reasons: ['network idle', 'two animation frames']
-  },
-  coverage: {
-    complete: true,
-    discoveredNodes: 3,
-    inspectedNodes: 3,
-    skippedNodes: 0,
-    reasons: [],
-    capabilities: ['rectangles', 'pointer-samples'],
-    unsupportedFeatures: ['paint-visibility']
-  },
-  timingsMs: { capture: 4, rules: 1, serialize: 2 },
-  nodes: [
-    createNode({
-      nodeId: 'n-root',
-      tag: 'main',
-      label: 'Dashboard Settings',
-      labelMethod: 'text',
-      box: { x: 0, y: 0, width: 390, height: 844 }
-    }),
-    createNode({
-      nodeId: 'n-settings-form',
-      parentNodeId: 'n-root',
-      tag: 'form',
-      label: 'Account Form',
-      labelMethod: 'text',
-      box: { x: 16, y: 60, width: 358, height: 750 }
-    }),
-    createNode({
-      nodeId: 'n-dashboard-save',
-      parentNodeId: 'n-settings-form',
-      tag: 'button',
-      semanticKey: 'dashboard-save',
-      role: 'button',
-      label: 'Save Changes',
-      labelMethod: 'text',
-      box: { x: 20, y: 920, width: 350, height: 48 },
-      source: { siteId: 's-save', file: 'examples/dashboard/src/main.tsx', line: 19, column: 16, tag: 'button' },
-      viewport: known({ intersection: null, boxFraction: 0 }),
-      interaction: { candidate: true, disabled: false, inert: false, pointerEvents: 'auto' },
-      intent: { expectedCurrent: 'interactive', maxLines: null, allow: [] }
-    })
-  ],
-  findings: [
-    {
-      findingId: 'f-outside-viewport',
-      code: 'OUTSIDE_VIEWPORT',
-      severity: 'error',
-      nodeId: 'n-dashboard-save',
-      source: { siteId: 's-save', file: 'examples/dashboard/src/main.tsx', line: 19, column: 16, tag: 'button' },
-      message: 'Save Changes is expected to be interactive but is outside the viewport.',
-      evidence: { kind: 'generic', details: { boxFraction: 0, method: 'bounding-box' } },
-      relatedNodeIds: [],
-      limitations: [],
-      acknowledged: false,
-      suggestion: 'Pin save button to bottom sticky footer or make form scrollable.'
-    }
-  ]
-};
-
 export const cleanShopSnapshot: Snapshot = {
   schemaVersion: '0.1',
   sessionId: 'session-preset-4',
@@ -328,26 +221,13 @@ export const cleanShopSnapshot: Snapshot = {
     visualViewportScale: 1,
     scenario: 'clean-shop'
   },
-  environment: {
-    browser: 'Chromium',
-    browserVersion: '134.0.6998.35',
-    compilerVersion: '0.1.0-alpha.0',
-    runtimeVersion: '0.1.0-alpha.0'
-  },
+  environment,
   readiness: {
     settled: true,
     waitMs: 40,
     reasons: ['network idle', 'two animation frames']
   },
-  coverage: {
-    complete: true,
-    discoveredNodes: 4,
-    inspectedNodes: 4,
-    skippedNodes: 0,
-    reasons: [],
-    capabilities: ['rectangles', 'pointer-samples'],
-    unsupportedFeatures: ['paint-visibility']
-  },
+  coverage: { ...coverage },
   timingsMs: { capture: 4, rules: 0, serialize: 1 },
   nodes: [
     createNode({
@@ -402,32 +282,4 @@ export const cleanShopSnapshot: Snapshot = {
 // Validate all presets with snapshotSchema at load time
 snapshotSchema.parse(shopBlockedSnapshot);
 snapshotSchema.parse(pricingAncestorClipSnapshot);
-snapshotSchema.parse(dashboardOutsideViewportSnapshot);
 snapshotSchema.parse(cleanShopSnapshot);
-
-export const SYNTHETIC_PRESETS: StudioPreset[] = [
-  {
-    id: 'shop-blocked-checkout',
-    title: 'Shop: Blocked Checkout',
-    description: 'Checkout CTA button hit-test raycasting obstructed by modal overlay backdrop.',
-    snapshot: shopBlockedSnapshot
-  },
-  {
-    id: 'pricing-ancestor-clip',
-    title: 'Pricing: Ancestor Overflow Clipping',
-    description: 'Growth tier CTA button clipped 59% by horizontal scroll container overflow bounds.',
-    snapshot: pricingAncestorClipSnapshot
-  },
-  {
-    id: 'dashboard-outside-viewport',
-    title: 'Dashboard: Outside Viewport Action',
-    description: 'Save Changes CTA button pushed past mobile 844px viewport height.',
-    snapshot: dashboardOutsideViewportSnapshot
-  },
-  {
-    id: 'clean-shop',
-    title: 'Shop: Healthy Layout',
-    description: 'Fully accessible, valid geometry, zero detected regressions or blocker findings.',
-    snapshot: cleanShopSnapshot
-  }
-];

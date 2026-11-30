@@ -17,7 +17,6 @@ import { nextTheme, useTheme } from './theme.js';
 export interface FindingDrawerProps {
   report?: Report | null;
   snapshot?: Snapshot | null;
-  findings?: AnyFinding[];
   selectedFindingId: string | null;
   onSelectFinding: (id: string) => void;
   /** Shared view state from useFindingView; when omitted the drawer keeps its own. */
@@ -26,7 +25,6 @@ export interface FindingDrawerProps {
   defaultTab?: 'findings' | 'agent-json';
   /** Initial categories for a drawer that keeps its own view state. */
   defaultCategories?: RuleCategory[];
-  defaultQuery?: string;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -34,14 +32,12 @@ export interface FindingDrawerProps {
 export function FindingDrawer({
   report,
   snapshot,
-  findings: directFindings,
   selectedFindingId,
   onSelectFinding,
   view: sharedView,
   defaultExpanded = true,
   defaultTab = 'findings',
   defaultCategories,
-  defaultQuery,
   className = '',
   style
 }: FindingDrawerProps): React.JSX.Element {
@@ -53,18 +49,16 @@ export function FindingDrawer({
   const listRef = useRef<HTMLDivElement | null>(null);
 
   const allFindings = useMemo<AnyFinding[]>(() => {
-    if (directFindings && directFindings.length > 0) return directFindings;
     if (report) return extractFindings(report);
     if (snapshot) return extractFindings(snapshot);
     return [];
-  }, [directFindings, report, snapshot]);
+  }, [report, snapshot]);
 
   const ownView = useFindingView({
     findings: allFindings,
     selectedFindingId,
     onSelectFinding,
-    initialCategories: defaultCategories,
-    initialQuery: defaultQuery
+    initialCategories: defaultCategories
   });
   const view = sharedView ?? ownView;
 

@@ -1,4 +1,4 @@
-import type { Finding, Measurement, Rect, Snapshot } from '@anwc/protocol';
+import type { Measurement, Snapshot } from '@anwc/protocol';
 
 export type NodeSnapshot = Measurement;
 
@@ -14,17 +14,6 @@ export interface StudioPreset {
   title: string;
   description: string;
   snapshot: Snapshot;
-}
-
-export interface ActiveFindingSelection {
-  findingId: string;
-  finding?: Finding;
-  targetNodeId?: string;
-  targetNode?: NodeSnapshot | null;
-  blockerNodeIds?: string[];
-  blockerNodes?: NodeSnapshot[];
-  targetBox?: Rect | null;
-  blockerBoxes?: Rect[];
 }
 
 export interface ViewportPreset {
@@ -53,5 +42,3 @@ export interface HoveredSampleInfo {
   screenX?: number;
   screenY?: number;
 }
-
-export type BlendMode = 'split' | 'overlay' | 'side-by-side' | 'difference';

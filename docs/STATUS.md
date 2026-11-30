@@ -23,6 +23,7 @@ ANWC is a development-only verifier for React/Vite UIs. A Vite plugin stamps eac
 - CI on every push to `main`: Windows and Ubuntu 24.04, Node 20 and 22, typecheck, build, package audit, unit tests, browser tests, and both demos.
 - Last full local run (Windows, Node 24.18, 2026-11-25): 418 unit tests and 57 browser tests passed.
 - Each of the nine rules is checked against an independent browser oracle with a planted defect, a healthy control and edge cases; disabling a rule fails the suite.
+- 2026-11-30 cleanup (branch `cleanup/smaller`): the studio's recorded examples are one JSON file instead of two identical 366 KB modules, dead studio code and the 7 tests that only covered it are gone, copy-pasted report and studio helpers are shared, and the CLI bundle is built from source so it cannot keep stale modules. Behaviour and output formats are unchanged. Windows, Node 24.18: 409 unit tests (was 418; 9 removed, listed in [HISTORY](HISTORY.md)) and 57 browser tests passed, both demos passed.
 - Dependencies were updated within their major versions on 2026-11-30 (Vite 6.4.6, Vitest 3.2.7, Playwright 1.65.1); `npm audit` still lists Vitest and Zod advisories that need major upgrades (Vitest 5, Zod 4). They affect development tooling only.
 
 ## Limits

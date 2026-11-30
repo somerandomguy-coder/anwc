@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { snapshotSchema, unwrapEnvelope, type Snapshot } from '@anwc/protocol';
-import { createReport, type Report } from '@anwc/report';
+import { createReport } from '@anwc/report';
 import { inspect, type InspectOptions } from './index.js';
 import { STUDIO_PRESETS } from './studio-presets.js';
 
@@ -297,35 +297,9 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
 
   return new Promise((resolveHandle, reject) => {
     let retried = false;
-
-    server.on('error', (err: NodeJS.ErrnoException) => {
-      if (err.code === 'EADDRINUSE' && requestedPort !== 0 && !retried) {
-        retried = true;
-        // Fallback to ephemeral free port
-        server.listen(0, host, () => {
-          const addr = server.address();
-          const actualPort = typeof addr === 'object' && addr ? addr.port : 0;
-          resolveHandle({
-            port: actualPort,
-            url: `http://${host}:${actualPort}`,
-            server,
-            close: () => new Promise<void>((resClose, rejClose) => {
-              server.closeAllConnections?.();
-              server.close((closeErr) => {
-                if (closeErr) rejClose(closeErr);
-                else resClose();
-              });
-            })
-          });
-        });
-      } else {
-        reject(err);
-      }
-    });
-
-    server.listen(requestedPort, host, () => {
+    const resolveOn = (port: number) => () => {
       const addr = server.address();
-      const actualPort = typeof addr === 'object' && addr ? addr.port : requestedPort;
+      const actualPort = typeof addr === 'object' && addr ? addr.port : port;
       resolveHandle({
         port: actualPort,
         url: `http://${host}:${actualPort}`,
@@ -338,6 +312,18 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
           });
         })
       });
+    };
+
+    server.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code === 'EADDRINUSE' && requestedPort !== 0 && !retried) {
+        retried = true;
+        // Fallback to ephemeral free port
+        server.listen(0, host, resolveOn(0));
+      } else {
+        reject(err);
+      }
     });
+
+    server.listen(requestedPort, host, resolveOn(requestedPort));
   });
 }

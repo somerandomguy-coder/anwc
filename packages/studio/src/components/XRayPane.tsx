@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useId } from 'react';
 import type { Finding, Measurement, Snapshot } from '@anwc/protocol';
-import type { HitSample, HoveredSampleInfo } from '../types.js';
+import type { HoveredSampleInfo } from '../types.js';
 import { buildHoveredSampleInfo, getAllPointerSamples, type SampleWithNode } from './xray-utils.js';
 import {
   ROLE_ENCODING,
@@ -35,7 +35,6 @@ export interface XRayPaneProps {
   selectedFindingId?: string | null;
   selectedNodeId?: string | null;
   onSelectNode?: (nodeId: string) => void;
-  onSelectSample?: (sample: HitSample, targetNodeId: string) => void;
   onHoverSample?: (sampleInfo: HoveredSampleInfo | null) => void;
   /** Shared numbering, filter, isolation and hover. Without it, only the active finding is drawn. */
   view?: XRayViewProps;
@@ -64,7 +63,6 @@ export function XRayPane({
   selectedFindingId,
   selectedNodeId,
   onSelectNode,
-  onSelectSample,
   onHoverSample,
   view,
   frameViewport,
@@ -308,7 +306,6 @@ export function XRayPane({
                     onMouseMove={handleMouseMoveSample}
                     onMouseLeave={handleMouseLeaveSample}
                     onClick={() => {
-                      onSelectSample?.(sample, sample.targetNodeId);
                       if (sample.blockerNodeId) onSelectNode?.(sample.blockerNodeId);
                     }}
                   >

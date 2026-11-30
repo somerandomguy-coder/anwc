@@ -1,5 +1,6 @@
 import { noFindingsStatement, partialCaptureFacts } from './model.js';
-import type { Report, ReportFinding, ReportNodeRef } from './schema.js';
+import type { Report, ReportFinding } from './schema.js';
+import { formatSourceLoc, sanitizeUrl } from './render-utils.js';
 
 export interface ReportMarkdownOptions {
   redact?: boolean;
@@ -11,39 +12,6 @@ function escapeMarkdown(text: unknown): string {
   return String(text)
     .replace(/\|/g, '\\|')
     .replace(/\r?\n/g, ' ');
-}
-
-function sanitizeUrl(rawUrl: string, redact = false): string {
-  try {
-    const parsed = new URL(rawUrl);
-    if (redact) {
-      parsed.search = '';
-      parsed.hash = '';
-    }
-    const href = parsed.toString();
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'data:') {
-      return href;
-    }
-    return 'about:blank';
-  } catch {
-    return 'about:blank';
-  }
-}
-
-function sanitizeSource(file: string | null | undefined, redact = false): string {
-  if (!file) return 'unknown source';
-  let normalized = file.replace(/\\/g, '/');
-  if (redact) {
-    const userMatch = /^(?:\/home\/[^/]+|\/Users\/[^/]+|[A-Za-z]:\/Users\/[^/]+)\/(.*)$/.exec(normalized);
-    if (userMatch && userMatch[1]) normalized = userMatch[1];
-  }
-  return normalized;
-}
-
-function formatSourceLoc(source: ReportNodeRef['source'], redact = false): string {
-  if (!source) return 'unknown';
-  const file = sanitizeSource(source.file, redact);
-  return `${file}:${source.line}:${source.column}`;
 }
 
 export function renderReportMarkdown(report: Report, options: ReportMarkdownOptions = {}): string {
