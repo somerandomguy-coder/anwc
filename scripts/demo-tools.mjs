@@ -1,0 +1,104 @@
+// Tools demo: explain, sweep and align on the seeded tools lab (examples/tools-lab), each next to
+// its healthy control. Starts its own dev server; nothing is edited.
+//   npm run demo:tools              all three
+//   npm run demo:explain            why a button is covered, and which CSS change would work
+//   npm run demo:sweep              the exact widths where a layout bug starts and stops
+//   npm run demo:align              near-misses: 3 px off, a 4 px short gap
+// Add -- --step to wait for Enter between steps. Exit 0 only when every broken case shows its
+// planted defect and every healthy control shows none.
+import { spawn } from 'node:child_process';
+import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { createServer } from 'vite';
+
+const root = resolve(import.meta.dirname, '..');
+const app = join(root, 'examples', 'tools-lab');
+const step = process.argv.includes('--step');
+const which = process.argv.slice(2).find((arg) => ['explain', 'sweep', 'align', 'all'].includes(arg)) ?? 'all';
+
+function anwc(...args) {
+  return new Promise((resolveRun, reject) => {
+    const child = spawn(process.execPath, ['--import', 'tsx', join(root, 'packages/cli/src/main.ts'), ...args], { cwd: root });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('error', reject);
+    child.on('close', (code) => resolveRun({ code, stdout: stdout.trim(), stderr: stderr.trim() }));
+  });
+}
+
+async function heading(text) {
+  if (step) {
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    await rl.question('\nPress Enter to continue ');
+    rl.close();
+  }
+  console.log(`\n${text}\n${'-'.repeat(text.length)}`);
+}
+
+async function json(...args) {
+  const { stdout, stderr } = await anwc(...args, '--format', 'json');
+  const envelope = JSON.parse(stdout);
+  if (!envelope.ok) throw new Error(`anwc ${args[0]} failed: ${envelope.error.message}\n${stderr}`);
+  return envelope.data;
+}
+
+const failures = [];
+function expect(condition, message) {
+  if (!condition) failures.push(message);
+}
+
+const server = await createServer({ root: app, configFile: join(app, 'vite.config.ts'), logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
+await server.listen();
+const base = `http://127.0.0.1:${server.httpServer.address().port}`;
+
+try {
+  if (which === 'explain' || which === 'all') {
+    await heading('1. explain: why is "Pay now" covered, and which fix would work?');
+    const url = `${base}/?case=stacking-trap`;
+    const shown = await anwc('explain', url, '--viewport', '1024x768');
+    console.log(shown.stdout);
+    const broken = await json('explain', url, '--viewport', '1024x768');
+    const outcomes = Object.fromEntries((broken.explanations[0]?.whatIfs ?? []).map((whatIf) => [whatIf.id, whatIf.outcome]));
+    expect(broken.summary.explained === 1, 'explain: the planted covered button was not explained');
+    expect(outcomes['target-z-index'] === 'still-blocked' && outcomes['target-context-z-index'] === 'unblocked', 'explain: the measured what-ifs did not show the trap');
+    const healthy = await json('explain', `${url}&variant=healthy`, '--viewport', '1024x768');
+    console.log(`\nHealthy control: ${healthy.summary.pointerFindings} pointer findings.`);
+    expect(healthy.summary.pointerFindings === 0, 'explain: the healthy control has a pointer finding');
+  }
+
+  if (which === 'sweep' || which === 'all') {
+    await heading('2. sweep: at which exact widths does the plan card break?');
+    const url = `${base}/?case=band-clip`;
+    const shown = await anwc('sweep', url, '--from', '480', '--to', '1100');
+    console.log(shown.stdout.split('\n').slice(0, 9).join('\n'));
+    console.log('  ... (full list: same command)');
+    const broken = await json('sweep', url, '--from', '480', '--to', '1100');
+    const clipped = broken.findings.find((finding) => finding.code === 'CLIPPED_BY_ANCESTOR' && finding.target.selector.includes('team-annual'));
+    expect(clipped?.ranges[0]?.from === 641 && clipped.ranges[0].start.breakpoint?.query === '(max-width: 640px)', 'sweep: the band did not start at the 640px media query');
+    const healthy = await json('sweep', `${url}&variant=healthy`, '--from', '480', '--to', '1100');
+    console.log(`\nHealthy control: ${healthy.summary.findings} findings across ${healthy.summary.captures} widths.`);
+    expect(healthy.summary.findings === 0, 'sweep: the healthy control has findings');
+  }
+
+  if (which === 'align' || which === 'all') {
+    await heading('3. align: what is almost, but not quite, aligned?');
+    const url = `${base}/?case=near-miss`;
+    const shown = await anwc('align', url, '--viewport', '1024x768');
+    console.log(shown.stdout);
+    const broken = await json('align', url, '--viewport', '1024x768');
+    expect(broken.nearMisses.length === 3, `align: expected the 3 planted near-misses, got ${broken.nearMisses.length}`);
+    const healthy = await json('align', `${url}&variant=healthy`, '--viewport', '1024x768');
+    console.log(`\nHealthy control: ${healthy.nearMisses.length} near-misses.`);
+    expect(healthy.nearMisses.length === 0, 'align: the healthy control has near-misses');
+  }
+} finally {
+  await server.close();
+}
+
+if (failures.length > 0) {
+  console.error(`\nDEMO FAILED:\n- ${failures.join('\n- ')}`);
+  process.exit(1);
+}
+console.log('\nDemo passed: every planted defect was found and every healthy control was clean.');

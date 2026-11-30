@@ -50,6 +50,22 @@ Every finding names the element, its source `file:line:column`, the measurement,
 
 Intent is declared with plain attributes in JSX: `data-anwc-expect="interactive"`, `data-anwc-max-lines="2"`, and `data-anwc-allow="text-truncation"` for things that are deliberate.
 
+## Explain, sweep, align
+
+Three commands that answer questions a test runner or a screenshot can't:
+
+| Command | Question | Answer, as text |
+| --- | --- | --- |
+| `anwc explain URL` | Why is this button covered, and which fix would work? | The stacking contexts and the z-index or paint layer that put the blocker on top, the `styles.css` line of each deciding declaration, and measured what-ifs ("`button { z-index: 3 }` still blocked 25/25; `.summary-card { z-index: 3 }` unblocked"), checked against the browser's own hit test |
+| `anwc sweep URL` | At which widths does the layout break? | Every finding's exact width range to 1 px ("641-797 px"), each edge confirmed by the neighbouring width, and the media query that changes there |
+| `anwc align URL` | What is almost, but not quite, aligned? | Near-misses with numbers and source lines: "text start 3 px right of the edge shared by h3, p", "the gap before 'Audit log' is 12 px; the others are 16 px" |
+
+```bash
+npm run demo:tools
+```
+
+runs all three on a seeded lab app (`examples/tools-lab`) next to healthy controls, offline. What each can't measure is in [PROTOCOL §12-14](docs/PROTOCOL.md): paint is never measured, what-ifs are not repairs, a sweep resizes one page rather than reloading it, and a near-miss is an inference from what is almost aligned, not a design check.
+
 ## How it works
 
 ```mermaid
@@ -84,14 +100,14 @@ npm run anwc -- check states.json --baseline artifacts/before --output artifacts
 
 ## How it compares
 
-ANWC uses Playwright to drive Chromium, as many tools do. Playwright MCP gives an agent a browser to operate; test runners check the steps you wrote a test for; visual regression compares screenshots with an approved image. ANWC finds layout and click problems nobody wrote a test for, links them to source, sees invisible blockers that screenshots can't, and grades repairs so cheating fails. More in [POSITIONING](docs/POSITIONING.md).
+ANWC uses Playwright to drive Chromium, as many tools do. Playwright MCP gives an agent a browser to operate; test runners check the steps you wrote a test for; visual regression compares screenshots with an approved image. ANWC finds layout and click problems nobody wrote a test for, links them to source, sees invisible blockers that screenshots can't, explains why they happen, and grades repairs so cheating fails. Rendered-UI linters such as renderlint check more kinds of defect; ANWC adds the mechanism, the exact widths and the repair verdict. More in [POSITIONING](docs/POSITIONING.md).
 
 ## Limits
 
 - React with Vite, Chromium, development builds. It doesn't scan arbitrary websites.
 - One screen size and one state per capture; continuous animation is reported as unsettled, never clean.
 - Paint isn't measured, canvas and closed shadow roots aren't inspected, and the 25-point tap test can miss a thin strip at a control's edge.
-- It doesn't judge looks: no alignment, spacing, colour or symmetry checks.
+- It doesn't judge looks: no colour or contrast checks. `align` reports near-misses (almost-aligned edges, uneven gaps, off-centre children) by inference, not against a design.
 - `verified` currently covers click-proven pointer findings only.
 - No measured benefit for agents yet. "No findings" means nothing was found by these rules in this state, not that the page is correct.
 

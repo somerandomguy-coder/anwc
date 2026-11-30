@@ -83,6 +83,17 @@ The pure functions were exported without behaviour change (`samplePoints`, `inte
 | INV-LOCKFILE | Every workspace and each of its dependencies is in `package-lock.json` with the same specifier. | Exhaustively checked over the repository's workspaces. |
 | INV-PRESETS | Every built-in studio example (studio and CLI copies) points at a documented example origin (4175/4176/4177), never 4173. | Exhaustively checked over the presets. |
 
+## Explain, sweep and align (2026-12-01)
+
+| Id | Invariant | Evidence |
+| --- | --- | --- |
+| INV-PAINT-KNOWN | Whenever the paint-order model (`modelOcclusion`) gives a `known` answer, it names the same top element as Chromium's `elementFromPoint`. | Property-tested in the browser (`tests/browser/explain.property.spec.ts`): 160 generated stacking trees (positions incl. fixed and sticky, z-index -1 to 3, opacity, transforms, isolation, grid items); 156 known, all agree. `estimated` answers (in-flow content) are not required to agree; `anwc explain` then reports the finding `unexplained`. |
+| INV-EXPLAINED-AGREES | An `explained` finding has a model whose prediction agrees with the hit test; anything else needs a reason. | Enforced by `explanationSchema` on parse; example tests in `tests/unit/explain.test.ts`. |
+| INV-WHATIF-RESTORED | A what-if counts only if the page returns to the original hit-test result after the override is removed; later what-ifs are not measured otherwise. | Example tests (`tests/browser/explain.spec.ts`: every what-if `restored`); the not-restored path is not exercised. |
+| INV-SWEEP-EXACT | Any presence interval that contains a grid width is found exactly, both edges, with exact flags true except at the sweep limits; cost is at most the grid plus 12 captures for one interval. | Property-tested (`tests/unit/sweep.test.ts`, 200 runs over a synthetic page); fresh-load oracle at both edges of the seeded band in the browser (`tests/browser/sweep.spec.ts`). |
+| INV-SWEEP-UNUSABLE | An unsettled or incomplete width never counts as clean: an edge next to it is not exact and no range spans it. | Example test (`tests/unit/sweep.test.ts`) and schema (`evidenceComplete` must match the unsettled and incomplete lists). |
+| INV-ALIGN-THRESHOLD | One member offset from an exactly aligned group is reported exactly when 0.5 < offset <= tolerance, with that offset. | Property-tested (`tests/unit/align.test.ts`, 300 runs); DOM oracle for the three seeded near-misses (`tests/browser/align.spec.ts`). |
+
 ## Not checked
 
 - Coverage arithmetic (`discovered = inspected + skipped`) and pointer totals are enforced by the schema on parse, but the runtime's own production of them was not property-tested.

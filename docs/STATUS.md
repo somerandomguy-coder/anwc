@@ -1,6 +1,6 @@
 # ANWC status
 
-Updated 2026-11-30. Version `0.1.0-alpha.0`, not published to npm. This page says what works now; dated evidence is in [HISTORY](HISTORY.md), and the full status log up to 2026-11-26 is archived in [archive/STATUS_THROUGH_2026-11-26](archive/STATUS_THROUGH_2026-11-26.md).
+Updated 2026-12-01. Version `0.1.0-alpha.0`, not published to npm. This page says what works now; dated evidence is in [HISTORY](HISTORY.md), and the full status log up to 2026-11-26 is archived in [archive/STATUS_THROUGH_2026-11-26](archive/STATUS_THROUGH_2026-11-26.md).
 
 ## What works
 
@@ -17,6 +17,10 @@ ANWC is a development-only verifier for React/Vite UIs. A Vite plugin stamps eac
 | Setup check | `anwc doctor` | Node, Chromium, localhost and project configuration. |
 | Studio | `anwc studio` | Live page beside the measured overlay, findings with source lines, a copyable agent brief, before/after verdicts. Built-in examples are real recorded captures. |
 | Demo | `npm run demo`, `npm run demo:cheat` | A real repair ends `VERIFIED`; a fake repair that hides the button ends `CONTRADICTED`. |
+| Why a control is covered | `anwc explain URL` | Stacking contexts and the deciding z-index or paint layer, stylesheet lines of the deciding declarations, measured what-ifs; checked against the browser hit test ([§12](PROTOCOL.md)). |
+| Exact width ranges | `anwc sweep URL` | Every finding's width ranges to 1 px across `--from`..`--to`, with the media condition that changes at an edge ([§13](PROTOCOL.md)). |
+| Near-miss alignment | `anwc align URL` | Edges, gaps and centring off by 0.5 to `--tolerance` px among siblings that otherwise line up ([§14](PROTOCOL.md)). |
+| Tools demo | `npm run demo:tools` | `explain`, `sweep` and `align` on the seeded tools lab next to healthy controls. |
 | Evaluator | `npm run bench` | Fixture pairs, subject export, grading and practice ledger for a future paired agent study ([EVALUATOR_SETUP](EVALUATOR_SETUP.md)). |
 
 ## Evidence
@@ -28,6 +32,8 @@ ANWC is a development-only verifier for React/Vite UIs. A Vite plugin stamps eac
 - Dependencies were updated within their major versions on 2026-11-30 (Vite 6.4.6, Vitest 3.2.7, Playwright 1.65.1); `npm audit` still lists Vitest and Zod advisories that need major upgrades (Vitest 5, Zod 4). They affect development tooling only.
 
 **2026-11-30, property tests.** Every fixed bug we could find is in [BUG_LEDGER](BUG_LEDGER.md) (60: 32 guarded by property tests or exhaustive checks, 21 by examples only, 7 not automatable), and the invariants the code relies on are in [INVARIANTS](INVARIANTS.md) with their evidence level (fast-check, fixed seed by default; nothing is formally proved). The property tests found and this change fixed four bugs: a false `TEXT_LINE_BUDGET_EXCEEDED` on one line of mixed font sizes, a false `CLIPPED_BY_ANCESTOR` in CSS-zoomed scrollers with a border, `diff` calling an unchanged unkeyed finding a regression (every `--runtime-only` re-capture), and page text with Unicode line breaks escaping its line in agent text output. A 32-bit ref-scope collision is recorded, not fixed.
+
+**2026-12-01, explain, sweep and align.** Three new commands, each with JSON in the envelope and a short text format ([PROTOCOL §12–14](PROTOCOL.md)), a seeded case and a healthy control in `examples/tools-lab`, and `npm run demo:tools` (also in CI). `anwc explain` states why a covered control's blocker is on top (shared stacking context, paint layer or z-index, `trapped`), names each deciding declaration's stylesheet `file:line:column` (Vite-injected CSS; `known` only when the parsed text equals the file), and measures what-ifs by overriding a style and re-running the hit test. Its paint-order model must agree with `elementFromPoint` or the finding is `unexplained`; 156 of 160 generated stacking trees gave a `known` answer, all agreeing with Chromium. `anwc sweep` resizes one page across a width range and narrows every change to 1 px; edges are confirmed by fresh loads in the browser test, and the media condition that changes at an edge is named (seeded band: clipped from 641 to 797 px on Windows, starting where `(max-width: 640px)` stops applying; the end edge depends on fonts). `anwc align` reports near-misses (an edge, gap or centring that is off by 0.5 to 4 px when its siblings line up exactly); it found the 3 seeded near-misses and none on 10 other example page and viewport combinations, which is a small sample. Not measured: paint (all three), what-ifs are not repairs, a sweep does not reload per width, and a near-miss is an inference from geometry, not a design check. Windows, Node 24.18: 537 unit and 74 browser tests passed, plus `demo`, `demo:cheat` and `demo:tools`. The prior-art check behind the choice of tools (renderlint is the closest competitor) is in [POSITIONING](POSITIONING.md).
 
 ## Limits
 
@@ -42,7 +48,7 @@ ANWC is a development-only verifier for React/Vite UIs. A Vite plugin stamps eac
 
 - Keep exit code 3 for incomplete or unsettled `inspect` captures (current behaviour) or fold it into 1.
 - Remaining [PHASE_4](PHASE_4.md) cards: P04 skeleton-first output, P06 built-in skill, P07 MCP server, P08 watch loop, P09 pull-request action, P13 timeline, P16 redaction, P17 paired study.
-- The next round is new, agent-native tools that browser automation and test runners don't offer; see [POSITIONING](POSITIONING.md) and [NEXT_SESSION](NEXT_SESSION.md).
+- Remaining tool seeds: layout diff in words, CSS cause tracing for clipping, state explorer ([NEXT_SESSION](NEXT_SESSION.md)). Run the new tools on a real app before claiming more than the seeded demos show.
 
 ## Where to read next
 

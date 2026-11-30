@@ -19,6 +19,10 @@
     "anwc": "tsx packages/cli/src/main.ts",
     "demo": "node scripts/demo-repair.mjs",
     "demo:cheat": "node scripts/demo-repair.mjs --cheat",
+    "demo:tools": "node scripts/demo-tools.mjs",
+    "demo:explain": "node scripts/demo-tools.mjs explain",
+    "demo:sweep": "node scripts/demo-tools.mjs sweep",
+    "demo:align": "node scripts/demo-tools.mjs align",
     "bench": "tsx packages/benchmark/src/main.ts",
     "pack:packages": "node scripts/pack.js"
   },

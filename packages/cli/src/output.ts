@@ -15,8 +15,12 @@ const DEFAULT_RECOVERY: Record<ErrorCode, { strategy: RecoveryStrategy; retryabl
   INTERNAL: { strategy: 'report_bug', retryable: false, requiresFreshCapture: false }
 };
 
-/** Commands whose work is read-only: re-running only re-reads input and rewrites the same output path. */
-const READ_ONLY_COMMANDS: ReadonlySet<EnvelopeCommand> = new Set(['inspect', 'diff', 'report', 'doctor', 'studio', 'unknown']);
+/**
+ * Commands whose work is read-only for the app: re-running only re-reads input and rewrites the
+ * same output path. `explain` overrides styles inside its own throwaway browser context and
+ * `sweep` resizes it; neither clicks, fills or sends anything to the app.
+ */
+const READ_ONLY_COMMANDS: ReadonlySet<EnvelopeCommand> = new Set(['inspect', 'diff', 'report', 'doctor', 'studio', 'explain', 'sweep', 'align', 'unknown']);
 
 export interface CliErrorOptions {
   hint?: string;

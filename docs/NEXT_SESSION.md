@@ -53,6 +53,8 @@ docs/STATUS.md when a tool lands.
 
 Starting points, not decisions. Each needs a prior-art check.
 
+**2026-12-01 outcome** (prior art in [POSITIONING](POSITIONING.md), evidence in [HISTORY](HISTORY.md)): 1 became `anwc sweep`, 2 became `anwc explain` (with measured what-ifs and stylesheet lines, which covers the clipping half of 3 only for pointer findings), 4 became `anwc align`. 6 and 7 were dropped: renderlint and production analytics already do them. 3 (for clipping), 5 and 8 remain open.
+
 1. **Breakpoint finder.** Sweep the viewport width continuously (binary search between 320 and 1920 px) and report the exact widths where each finding starts and stops: "TEXT_CLIPPED on the plan description from 412 to 447 px (examples/landing/src/main.tsx:32)". Tests and screenshots check a few fixed sizes; bugs live between them.
 2. **Stacking explainer.** For a covered control, explain in words why the blocker is on top: the chain of stacking contexts, `z-index`, positioning and paint order, each with the CSS rule and its source line. Agents routinely get `z-index` fixes wrong; DevTools shows layers but doesn't explain them.
 3. **CSS cause tracing.** For a clipped or overflowing element, name the CSS declaration responsible (`styles.css:55 height: 4.5rem` on the clipping parent) using the CSSOM and Vite's source maps, so the fix points at the stylesheet line, not only the JSX.

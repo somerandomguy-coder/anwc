@@ -304,7 +304,7 @@ type Envelope<T> =
   | { version: '0.1'; ok: true; command: Command; data: T }
   | { version: '0.1'; ok: false; command: Command; error: EnvelopeError };
 
-type Command = 'inspect' | 'check' | 'diff' | 'report' | 'doctor' | 'studio' | 'unknown'; // 'unknown': first argument is not a command
+type Command = 'inspect' | 'check' | 'diff' | 'report' | 'doctor' | 'studio' | 'explain' | 'sweep' | 'align' | 'unknown'; // 'unknown': first argument is not a command
 
 type EnvelopeError = {
   code: ErrorCode;
@@ -332,6 +332,9 @@ Empty optional fields are omitted, never `null`. `data` is always present when `
 | `diff --format json` | DiffReport 0.1 (with P03 verdicts, §9) |
 | `check` (always JSON) | CheckRunResult 0.1 (with P03 verdicts, §9) |
 | `doctor --json` / `doctor --format json` | DoctorResult 0.1 |
+| `explain --format json` | Explain 0.1 (§12) |
+| `sweep --format json` | Sweep 0.1 (§13) |
+| `align --format json` | Align 0.1 (§14) |
 
 **Findings and verdicts are data.** A capture with findings, a `check` with failed checkpoints, a `diff` that is not `verified-repair` and an unhealthy `doctor` are all `ok:true`; only the exit code reports the gate (§5 and below).
 
@@ -341,12 +344,12 @@ The list is closed; adding a code is a protocol change. Each code has a default 
 
 | Code | Exit | Default recovery (`strategy`, retryable, requiresFreshCapture) | Produced today by (`details.kind`) |
 | --- | --- | --- | --- |
-| `INVALID_USAGE` | 2 | `fix_input`, no, no | `USAGE`, `UNKNOWN_COMMAND`, `UNKNOWN_OPTION`, `MISSING_OPTION`, `MISSING_OPTION_VALUE`, `INVALID_OPTION_VALUE`, `INVALID_OPTIONS`, `INVALID_URL`, `MARKDOWN_URL`, `INPUT_UNREADABLE`, `INPUT_NOT_JSON`, `INPUT_SCHEMA_MISMATCH`, `INPUT_IS_ERROR_ENVELOPE`, `FINDING_NOT_FOUND`, `UNSCOPED_NODE_ID`, `NODE_NOT_FOUND` |
+| `INVALID_USAGE` | 2 | `fix_input`, no, no | `USAGE`, `UNKNOWN_COMMAND`, `UNKNOWN_OPTION`, `MISSING_OPTION`, `MISSING_OPTION_VALUE`, `INVALID_OPTION_VALUE`, `INVALID_OPTIONS`, `INVALID_URL`, `MARKDOWN_URL`, `INPUT_UNREADABLE`, `INPUT_NOT_JSON`, `INPUT_SCHEMA_MISMATCH`, `INPUT_IS_ERROR_ENVELOPE`, `FINDING_NOT_FOUND`, `FINDING_NOT_EXPLAINABLE` (`explain --finding` names a non-pointer finding), `UNSCOPED_NODE_ID`, `NODE_NOT_FOUND` |
 | `TARGET_UNREACHABLE` | 1 | `start_target`, yes, no | `NAVIGATION_FAILED` (inspect `page.goto` failed) |
-| `RUNTIME_MISSING` | 1 | `instrument_target`, no, no | `RUNTIME_MISSING` (no `window.__ANWC__` within the wait) |
+| `RUNTIME_MISSING` | 1 | `instrument_target`, no, no | `RUNTIME_MISSING` (no `window.__ANWC__` within the wait); `EXPLAIN_API_MISSING` (`explain`: the page runs an older runtime without `__ANWC__.explain`) |
 | `CSP_BLOCKED` | 1 | `adjust_csp`, no, no | `RUNTIME_SCRIPT_BLOCKED_BY_CSP` (`--runtime-only` injection refused, or the runtime is missing after a browser CSP violation for a script) |
 | `NOT_SETTLED` | 1 | `wait_and_retry`, yes, yes | `READY_SELECTOR_TIMEOUT` (`--ready-selector` never attached) |
-| `CAPTURE_STALE` | 1 | `recapture`, yes, yes | `DOCUMENT_REPLACED_DURING_CAPTURE` (the document navigated mid-capture and the one retry on the new document also failed); `REF_FROM_OTHER_CAPTURE` (`report` ref from another capture, not retryable, §10) |
+| `CAPTURE_STALE` | 1 | `recapture`, yes, yes | `DOCUMENT_REPLACED_DURING_CAPTURE` (the document navigated mid-capture and the one retry on the new document also failed); `REF_FROM_OTHER_CAPTURE` (`report` or `explain --finding` ref from another capture, not retryable, §10) |
 | `AMBIGUOUS_TARGET` | 1 | `disambiguate_target`, no, no | `REF_MATCHES_MULTIPLE_INSTANCES`, `NODE_HAS_MULTIPLE_FINDINGS` (`report`, §10; `details.candidates` lists refs). `check` reports an ambiguous selector as a failed checkpoint inside `data`, not as a command error. |
 | `SOURCE_UNMAPPED` | 1 | `instrument_target`, no, no | none yet: an unmapped node is `source: null` data. Reserved for P02/P03. |
 | `BUDGET_EXCEEDED` | 1 | `increase_budget`, yes, yes | `CAPTURE_TIMEOUT` (runtime capture exceeded `--timeout-ms`) |
@@ -356,16 +359,18 @@ An unsettled or incomplete Snapshot is **not** `NOT_SETTLED`: it is `ok:true` da
 
 ### Retry safety
 
-`retry:"safe"` appears only where re-running cannot duplicate an effect: every `INVALID_USAGE` (nothing ran), and every error from `inspect`, `report`, `diff`, `doctor` and `studio` (read-only; `--output` rewrites the same path). `check` replays declared clicks and fills against a live app, so its non-usage errors are `retry:"unknown"`. Nothing is `unsafe` today. `retry` answers "is it safe to re-run?"; `recovery.retryable` answers "may an unchanged re-run succeed?".
+`retry:"safe"` appears only where re-running cannot duplicate an effect: every `INVALID_USAGE` (nothing ran), and every error from `inspect`, `report`, `diff`, `doctor`, `studio`, `explain`, `sweep` and `align` (read-only for the app; `--output` rewrites the same path; `explain` overrides styles and `sweep` resizes only inside their own throwaway browser context). `check` replays declared clicks and fills against a live app, so its non-usage errors are `retry:"unknown"`. Nothing is `unsafe` today. `retry` answers "is it safe to re-run?"; `recovery.retryable` answers "may an unchanged re-run succeed?".
 
 ### Exit codes
 
 | Exit | Meaning |
 | --- | --- |
 | 0 | `ok:true`, no gate failed |
-| 1 | `ok:false` with a code other than `INVALID_USAGE`; or `ok:true` with a failed gate: `inspect --fail-on` threshold met, `check` `passedAll:false` (with `--baseline`: `baseline.repairVerified:false`), `diff` verdict other than `verified-repair`, `doctor` `ok:false` |
+| 1 | `ok:false` with a code other than `INVALID_USAGE`; or `ok:true` with a failed gate: `inspect --fail-on` or `sweep --fail-on` threshold met, `check` `passedAll:false` (with `--baseline`: `baseline.repairVerified:false`), `diff` verdict other than `verified-repair`, `doctor` `ok:false` |
 | 2 | `ok:false`, `INVALID_USAGE` (envelope still printed in JSON mode) |
-| 3 | `inspect` only: `ok:true`, but coverage incomplete or readiness unsettled (takes precedence over `--fail-on`) |
+| 3 | `inspect`, `explain`, `sweep`, `align`: `ok:true`, but coverage incomplete or readiness unsettled (for `sweep`: at any measured width); takes precedence over `--fail-on` |
+
+`explain` and `align` have no gate: an unexplained finding or a near-miss is data and never exits 1.
 
 Exit 3 is kept from Phase 3 so CI cannot read unsettled evidence as a clean pass. `--fail-on` keeps working: it changes only the exit code, never `ok`.
 
@@ -505,3 +510,87 @@ A capture's `exitCode` is what a single-target run of it would exit with; `error
 **`--output FILE`** writes the bare InspectBatch (JSON) or the text. `report`, `diff` and the studio read one Snapshot; give them `captures[i].snapshot`.
 
 Consumer impact: none for single-target runs. A script that passed a comma in `--viewport` used to get a usage error and now gets a batch.
+
+## 12. Why a control is covered: Explain 0.1
+
+`anwc explain URL [--viewport WxH] [--finding ID] [--no-what-ifs]` captures the page once, then explains every `POINTER_BLOCKED_AT_SAMPLES` and `POINTER_PARTIALLY_BLOCKED` finding (or the one `--finding` names: a bare id, or a scoped ref from this same run). Executable schema: `packages/protocol/src/explain.ts` (`explainResultSchema`). Paint-order model: `packages/runtime/src/stacking.ts` (`modelOcclusion`). Stylesheet lines: `packages/cli/src/css-source.ts`. Command: `packages/cli/src/explain.ts`.
+
+For each finding:
+
+1. **Blocker.** The element most of the blocked tap samples landed on (`samples.byBlocker`). Other blockers are named in `limitations`.
+2. **Model.** The lowest stacking context containing both elements; each side's representative in it (the outermost stacking context below the shared one on that side, else the nearest positioned ancestor, else the element); its paint layer (`negative-z`, `in-flow`, `z-auto-or-zero`, `positive-z`, `top-layer`) and z-index; and what decided the order (`top-layer`, `paint-layer`, `z-index`, `tree-order`). `trapped` is true only when the target sits inside a real stacking context below the shared one, so its own `z-index` cannot lift it out. In-flow content is ordered by tree order, which is a simplification; a comparison that depends on it has `certainty: "estimated"`.
+3. **Check against the browser.** The model's `predictedTop` must be the blocker, which `elementFromPoint` reported. If it is not, the finding is `unexplained` with a reason and the model is shown only as a model. `unsupported` covers a nested target and blocker, a blocker that was not captured, 3D rendering contexts and two different top-layer elements. A page whose hit test changed between the capture and the explanation is `unexplained`.
+4. **Declarations.** For the deciding properties (`position`, `z-index` and every property that creates a deciding stacking context), the declaration that wins the cascade (CDP `CSS.getMatchedStylesForNode`, `!important` first). `origin` is `author`, `inline`, `user-agent`, `initial` (nothing declared it) or `unknown`. `location` names `file:line:column` only for CSS files the Vite dev server injects (`<style data-vite-dev-id>`): `known` when the stylesheet text the browser parsed equals the file on disk, `estimated` when it differs but the property is on that line, otherwise null.
+5. **What-ifs** (unless `--no-what-ifs`). Each applies inline `!important` declarations to one element, waits two frames, hit-tests the target at the finding's own sample points, removes the declarations and hit-tests again. `restored` is true only when the second result equals the original; after an unrestored what-if the rest are `not-measured`. Plans: the target's `z-index` alone; the target positioned with that `z-index`; the trapping context's `z-index` (when trapped); the blocker's representative at `z-index: auto` (when its z-index is not 0). `pointer-events: none` is never offered.
+
+```ts
+type ExplainResult = {
+  schemaVersion: '0.1'; kind: 'explain'; url: string; viewport: { width: number; height: number };
+  captureId: string; captureScope: string | null;           // matches report refs (§10)
+  evidence: { settled: boolean; complete: boolean };
+  summary: { pointerFindings: number; explained: number; unexplained: number; unsupported: number };
+  explanations: Array<{
+    findingId: string; findingRef: string | null; code: string;
+    target: Element; blocker: Element | null;               // Element = { nodeId, tag, selector, label, source }
+    samples: { tested: number; blocked: number; byBlocker: number };
+    status: 'explained' | 'unexplained' | 'unsupported'; reason: string | null;
+    model: { sharedContext; target: Side; blocker: Side; decidedBy; predictedTop; certainty; agreesWithHitTest: boolean; sentence: string } | null;
+    declarations: Array<{ nodeId; property; value; origin; selector: string | null; location: { file; line; column; status: 'known' | 'estimated'; method } | null }>;
+    whatIfs: Array<{ id; description; changes: Array<{ nodeId; declarations: Record<string, string> }>; tested; blockedBefore; blockedAfter: number | null;
+      outcome: 'unblocked' | 'partly-unblocked' | 'still-blocked' | 'not-measured'; restored: boolean }>;
+    limitations: string[];
+  }>;
+  limitations: string[]; timingsMs: { capture: number; explain: number; total: number };
+};
+```
+
+An `explained` finding always has a model that agrees with the hit test (schema-enforced). What-ifs are measured overrides in a throwaway page, not repairs; only `check --baseline` verifies a repair (§9). Paint is not measured. Exit 0, or 3 when the capture was incomplete or unsettled.
+
+## 13. Exact width ranges: Sweep 0.1
+
+`anwc sweep URL [--from 320] [--to 1920] [--step 16] [--height 900] [--fail-on error|warning|none]` opens one page, then for every width on the grid (`from`, every `step`, and `to`) resizes the viewport and runs one capture with the nine rules. Executable schema: `packages/protocol/src/sweep.ts`. Command and pure range logic: `packages/cli/src/sweep.ts` (`sweepWidths`, `buildSweepFindings`, `mediaChanges`).
+
+- **Narrowing.** Between two neighbouring measured widths whose findings differ, the sweep bisects until the change lies between two widths 1 px apart. A width whose capture is unsettled or incomplete is never counted as clean and stops narrowing next to it.
+- **Identity.** A finding is followed across widths by `code` and node id (`key: "CODE|node:n15"`); node ids are stable inside one document.
+- **Ranges.** Each finding gets maximal ranges of measured widths where it is present. An edge is `exact` when the outside neighbour (`outside`) is 1 px away, was settled and complete, and lacked the finding. At the sweep limits `outside` is null.
+- **Breakpoints.** Every width-based `@media` condition in the page's readable stylesheets is evaluated with `matchMedia` at each capture, and every change between two measured widths is narrowed to 1 px by resizing alone (no capture). An exact edge where a condition changes names it, with its line for Vite-injected CSS files.
+- **Cost.** Grid captures plus about log2(step) captures per edge. At most 1,000 grid widths per run.
+
+```ts
+type SweepResult = {
+  schemaVersion: '0.1'; kind: 'sweep'; url: string; height: number; range: { from: number; to: number }; step: number;
+  measuredWidths: number[]; unsettledWidths: number[]; incompleteWidths: number[];
+  findings: Array<{ key: string; code: string; severity: 'error' | 'warning' | 'info'; target: Element;
+    ranges: Array<{ from: number; to: number; start: Edge; end: Edge }>;   // Edge = { width, outside: number | null, exact, breakpoint: Breakpoint | null }
+    presentAt: number; worst: { width: number; measure: string; value: number } | null; message: string }>;
+  breakpoints: Array<{ query: string; changesAt: number; location: { file; line; column; status; method } | null }>;
+  summary: { captures: number; findings: number; evidenceComplete: boolean };
+  limitations: string[]; timingsMs: { total: number; perCaptureMean: number };
+};
+```
+
+Not measured: a defect that appears and disappears between two grid widths (use `--step 1`), anything that depends on reloading at a width (the page is resized, not reloaded), heights other than `--height`, container queries. Exit 3 when any width was unsettled or incomplete, else 1 when a finding meets `--fail-on`, else 0.
+
+## 14. Near-miss alignment: Align 0.1
+
+`anwc align URL [--viewport WxH] [--tolerance 4]` captures the page once and, among the visible children of each captured element, infers relations that hold within 0.5 px and reports the members that miss them by more than 0.5 px and at most the tolerance (1 to 16 px). Executable schema: `packages/protocol/src/align.ts`. Analysis: `analyzeAlignment` in `packages/cli/src/align.ts`; centring intent: `centringIntent` in `packages/runtime/src/index.ts`.
+
+- **Arrangement.** Siblings stacked without vertical overlap are a column; side by side without horizontal overlap, a row; anything else is skipped.
+- **Edges.** Columns: left edges, and text starts (the first text-line box) when the boxes line up; rows: top edges. A near-miss needs a group of at least two members within 0.5 px of each other; in columns, two members alone that disagree are reported as a pair (`subject: null`).
+- **Gaps.** Consecutive spaces in a run of three or more siblings with the same tag; the odd gap is reported against the others.
+- **Centring.** Only children the page asks to centre (`margin-left` and `margin-right: auto`, or a flex or grid parent that centres its items); the space on the two sides is compared.
+- **Acknowledged.** `data-anwc-allow="alignment"` on the subject or an ancestor marks a near-miss `acknowledged`; it stays in the result.
+
+```ts
+type AlignResult = {
+  schemaVersion: '0.1'; kind: 'align'; url: string; viewport: { width: number; height: number };
+  captureId: string; captureScope: string | null; evidence: { settled: boolean; complete: boolean }; tolerancePx: number;
+  nearMisses: Array<{ id: string; kind: 'edge' | 'gap' | 'centre'; axis: string; container: Element; subject: Element | null; reference: Element[];
+    values: number[]; expected: number | null; measured: number; offsetPx: number; sentence: string; acknowledged: boolean }>;
+  held: { edgeGroups: number; gapRuns: number; centred: number; containersCompared: number };
+  summary: { nearMisses: number; acknowledged: number };
+  limitations: string[];
+};
+```
+
+A near-miss is a measured offset plus an inference that it was meant to be zero; ANWC does not know the design. Siblings only, one viewport and one state, layout boxes and text-line boxes rather than painted pixels. Exit 0, or 3 when the capture was incomplete or unsettled.

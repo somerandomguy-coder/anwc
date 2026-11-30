@@ -2,6 +2,9 @@ import type { Assessment, LastObserved, Measurement, RawCapture, SourceRef } fro
 import { observeAncestorClip } from './clipping.js';
 import { observePointer } from './hit-test.js';
 import { observeText } from './text.js';
+import { modelOcclusion, type ContextReason, type SideModel } from './stacking.js';
+export { modelOcclusion, stackingContextReasons, zIndexApplies, inTopLayer } from './stacking.js';
+export type { OcclusionModel, OcclusionResult, PaintLayer, DecidedBy, ContextReason, SideModel } from './stacking.js';
 
 export type CaptureOptions = {
   maxNodes?: number;
@@ -367,3 +370,146 @@ export async function capture(options: CaptureOptions = {}): Promise<RawCapture>
     nodes
   };
 }
+
+// ---------------------------------------------------------------------------
+// Explain support. These run after a capture, inside the same document, and use the same node ids.
+
+export type ExplainElementDescription = { nodeId: string; tag: string; selector: string; label: string; source: SourceRef | null };
+export type HitPoint = { x: number; y: number };
+export type HitTestSummary = { tested: number; blocked: number; results: Array<{ result: 'target-or-descendant' | 'blocked' | 'no-target'; blockerNodeId: string | null }> };
+export type StyleOverride = { nodeId: string; declarations: Record<string, string> };
+
+/** The element a capture called `id`, or null when it is gone or never had that id. */
+export function elementForNodeId(id: string): Element | null {
+  const state = stateFor(document);
+  for (const element of document.querySelectorAll('*')) if (state.ids.get(element) === id) return element;
+  return null;
+}
+
+function selectorFor(element: Element): string {
+  const tag = element.tagName.toLowerCase();
+  const id = element.id ? `#${element.id}` : '';
+  const classes = [...element.classList].slice(0, 2).map((name) => `.${name}`).join('');
+  return `${tag}${id}${classes}`;
+}
+
+export function describeElement(element: Element): ExplainElementDescription {
+  const state = stateFor(document);
+  const { label } = labelFor(element, 60);
+  return { nodeId: nodeId(element, state), tag: element.tagName.toLowerCase(), selector: selectorFor(element), label, source: sourceFor(element, state.configuration.sourceLookup).source };
+}
+
+export function explainOcclusion(targetId: string, blockerId: string) {
+  const target = elementForNodeId(targetId);
+  const blocker = elementForNodeId(blockerId);
+  if (!target || !blocker) return { status: 'unsupported' as const, reason: 'The target or the blocker is no longer in the document.' };
+  const result = modelOcclusion(target, blocker);
+  if (result.status === 'unsupported') return result;
+  const { model } = result;
+  const link = (entry: { element: Element; reasons: ContextReason[] }) => ({ element: describeElement(entry.element), reasons: entry.reasons });
+  const side = (value: SideModel) => ({
+    representative: describeElement(value.representative), layer: value.layer, zIndex: value.zIndex, trapped: value.trapped, contexts: value.contexts.map(link)
+  });
+  return {
+    status: 'modelled' as const,
+    model: {
+      sharedContext: link(model.sharedContext), target: side(model.target), blocker: side(model.blocker),
+      decidedBy: model.decidedBy, predictedTop: model.predictedTop, certainty: model.certainty
+    }
+  };
+}
+
+/** Computed values of `properties` on the element a capture called `id`. */
+export function computedValues(id: string, properties: string[]): Record<string, string> | null {
+  const element = elementForNodeId(id);
+  if (!element) return null;
+  const style = getComputedStyle(element);
+  return Object.fromEntries(properties.map((property) => [property, style.getPropertyValue(property)]));
+}
+
+/** Browser hit test at the given points against the element a capture called `id`. */
+export function hitTestNode(id: string, points: HitPoint[]): HitTestSummary | null {
+  const element = elementForNodeId(id);
+  if (!element) return null;
+  const state = stateFor(document);
+  const results = points.map((point) => {
+    const hit = document.elementFromPoint(point.x, point.y);
+    if (!hit) return { result: 'no-target' as const, blockerNodeId: null };
+    if (hit === element || element.contains(hit)) return { result: 'target-or-descendant' as const, blockerNodeId: null };
+    return { result: 'blocked' as const, blockerNodeId: nodeId(hit, state) };
+  });
+  return { tested: results.length, blocked: results.filter((entry) => entry.result === 'blocked').length, results };
+}
+
+async function frames(count: number): Promise<void> {
+  for (let index = 0; index < count; index += 1) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+/**
+ * Applies inline `!important` overrides, hit-tests the target at `points`, then restores every
+ * inline value exactly and hit-tests again. `restored` is the second result, so the caller can
+ * refuse a probe that left the page in a different state.
+ */
+export async function probeStyles(overrides: StyleOverride[], targetId: string, points: HitPoint[]): Promise<{ after: HitTestSummary | null; restored: HitTestSummary | null }> {
+  const saved: Array<{ element: HTMLElement | SVGElement; property: string; value: string; priority: string }> = [];
+  const hadStyleAttribute = new Map<Element, boolean>();
+  for (const override of overrides) {
+    const element = elementForNodeId(override.nodeId);
+    if (!element || !('style' in element)) return { after: null, restored: hitTestNode(targetId, points) };
+    const styled = element as HTMLElement | SVGElement;
+    if (!hadStyleAttribute.has(styled)) hadStyleAttribute.set(styled, styled.hasAttribute('style'));
+    for (const [property, value] of Object.entries(override.declarations)) {
+      saved.push({ element: styled, property, value: styled.style.getPropertyValue(property), priority: styled.style.getPropertyPriority(property) });
+      styled.style.setProperty(property, value, 'important');
+    }
+  }
+  await frames(2);
+  const after = hitTestNode(targetId, points);
+  for (const entry of saved.reverse()) {
+    if (entry.value === '') entry.element.style.removeProperty(entry.property);
+    else entry.element.style.setProperty(entry.property, entry.value, entry.priority);
+  }
+  for (const [element, had] of hadStyleAttribute) if (!had && element.getAttribute('style') === '') element.removeAttribute('style');
+  await frames(2);
+  return { after, restored: hitTestNode(targetId, points) };
+}
+
+const CENTRE = new Set(['center', 'safe center']);
+
+function styleKeyword(element: Element, property: string): string {
+  const map = (element as Element & { computedStyleMap?: () => StylePropertyMapReadOnly }).computedStyleMap?.();
+  const value = map?.get(property);
+  return value instanceof CSSKeywordValue ? value.value : String(value ?? '');
+}
+
+/**
+ * Which captured elements the author asked to centre, and how: auto inline margins, or a flex or
+ * grid parent that centres its items. Used by `anwc align` to decide which children to check.
+ */
+export function centringIntent(ids: string[]): Array<[string, { horizontal: string | null; vertical: string | null }]> {
+  const result: Array<[string, { horizontal: string | null; vertical: string | null }]> = [];
+  for (const id of ids) {
+    const element = elementForNodeId(id);
+    const parent = element?.parentElement;
+    if (!element || !parent) continue;
+    const style = getComputedStyle(element);
+    const parentStyle = getComputedStyle(parent);
+    const flexOrGrid = /flex|grid/.test(parentStyle.display);
+    const grid = parentStyle.display.includes('grid');
+    const column = parentStyle.display.includes('flex') && parentStyle.flexDirection.startsWith('column');
+    const only = parent.children.length === 1;
+    let horizontal: string | null = null;
+    let vertical: string | null = null;
+    if (styleKeyword(element, 'margin-left') === 'auto' && styleKeyword(element, 'margin-right') === 'auto' && style.position !== 'absolute' && style.position !== 'fixed') horizontal = 'margin-left and margin-right: auto';
+    else if (flexOrGrid && !column && !grid && CENTRE.has(parentStyle.justifyContent) && only) horizontal = `parent justify-content: ${parentStyle.justifyContent}`;
+    else if (column && CENTRE.has(parentStyle.alignItems)) horizontal = `parent align-items: ${parentStyle.alignItems}`;
+    else if (grid && CENTRE.has(parentStyle.justifyItems)) horizontal = `parent justify-items: ${parentStyle.justifyItems}`;
+    if (flexOrGrid && !column && !grid && CENTRE.has(parentStyle.alignItems)) vertical = `parent align-items: ${parentStyle.alignItems}`;
+    else if (grid && CENTRE.has(parentStyle.alignItems)) vertical = `parent align-items: ${parentStyle.alignItems}`;
+    if (horizontal || vertical) result.push([id, { horizontal, vertical }]);
+  }
+  return result;
+}
+
+/** Exposed as `window.__ANWC__.explain` by the Vite plugin and the runtime-only bundle. */
+export const explainApi = { elementForNodeId, centringIntent, explainOcclusion, hitTestNode, probeStyles, computedValues, describeNode: (id: string) => { const element = elementForNodeId(id); return element ? describeElement(element) : null; } };

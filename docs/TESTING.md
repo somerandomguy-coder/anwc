@@ -55,6 +55,20 @@ npm run dev --workspace=@anwc/dashboard -- --host 127.0.0.1 --port 4177
 
 Use 390×844 and 1440×900. Reset the page between cases and record any setup/scroll. Presence of a button alone is not proof of the intended failure; the independent browser checks exercise behavior and target geometry.
 
+### Tools lab (explain, sweep, align)
+
+```powershell
+npm run dev --workspace=@anwc/tools-lab -- --host 127.0.0.1 --port 4178
+```
+
+`examples/tools-lab` seeds one defect per tool; `variant=healthy` removes only that defect. `npm run demo:tools` starts its own server and runs all three against both variants.
+
+| Case | Tool | Planted defect | Healthy control |
+| --- | --- | --- | --- |
+| `stacking-trap` | `explain` | "Pay now" sits in a `z-index: 1` card; a `z-index: 2` banner beside the card covers it, so the button's own `z-index` cannot help | The banner sits below the card |
+| `band-clip` | `sweep` | Plan buttons are `nowrap` in `overflow: hidden` cards: clipped from 641 px (where `(max-width: 640px)` stops applying) until the cards are wide enough | Buttons wrap, cards do not clip |
+| `near-miss` | `align` | Price text 3 px indented, last feature gap 12 px instead of 16, title 3 px right of centre; `&allow=price` acknowledges the indent | No offsets |
+
 ## 3. Try an editable isolated subject
 
 Follow [EVALUATOR_SETUP](EVALUATOR_SETUP.md), which owns the current export, startup, grading and rehearsal command sequence. Give the agent its exported folder plus URL. Do not give it an ANWC clone, enclosing evaluator directory, grader definitions, earlier answers, receipt, or other condition's patch.

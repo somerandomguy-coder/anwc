@@ -67,6 +67,20 @@ Wrapping or scrolling without intent is an observation, not an error ([ADR-009](
 
 **Verdict.** What `diff` and `check` evidence proves about one finding: `verified | unverified | contradicted` plus a closed `reason` (`packages/report/src/verdict-schema.ts`, [PROTOCOL §9](PROTOCOL.md)). Distinct from `repairIntegrityVerdict`, the diff's single overall outcome. The only CLI path to `verified` is `check --baseline`. `check` also gives each checkpoint a verdict (`packages/cli/src/check-verdicts.ts`).
 
+## Explanations, sweeps and near-misses
+
+**Explanation.** Why a covered control's blocker is on top, for one `POINTER_*` finding: an `Explanation` in `Explain 0.1` (`explanationSchema` in `packages/protocol/src/explain.ts`), produced by `anwc explain` (`packages/cli/src/explain.ts`). Status `explained` (the model agrees with the browser hit test), `unexplained` (it does not, or the page changed) or `unsupported` (a case the model does not cover), always with a reason when not explained.
+
+**Paint-order model / shared stacking context / representative / trapped.** The simplified CSS paint order in `packages/runtime/src/stacking.ts` (`modelOcclusion`). The *shared stacking context* is the lowest stacking context containing both elements; each side's *representative* is what takes part in paint order inside it on that side's behalf; a target is *trapped* when its representative is a real stacking context other than itself, so its own `z-index` cannot lift it out. *Paint layer* is `negative-z`, `in-flow`, `z-auto-or-zero`, `positive-z` or `top-layer`.
+
+**Declaration location.** Where a CSS declaration was written (`stylesheetLocationSchema`): `known` when the stylesheet text the browser parsed equals the file on disk, `estimated` when it differs but the property is on that line. Found through CDP in `packages/cli/src/css-source.ts`, for CSS files the Vite dev server injects.
+
+**What-if.** A measured style override (`whatIfSchema`): inline `!important` declarations on one element, a hit test at the finding's own sample points, then removal and a check that the page returned to its original result (`restored`). Not a repair and not evidence for `verified`.
+
+**Sweep / grid width / exact edge / breakpoint.** `anwc sweep` (`packages/cli/src/sweep.ts`, `Sweep 0.1` in `packages/protocol/src/sweep.ts`) captures one page at every *grid width* and bisects every change to 1 px. A range edge is *exact* when the width 1 px outside it was measured, settled and complete, and lacked the finding. A *breakpoint* is a width-based `@media` condition with the first width where its match changes (`sweepBreakpointSchema`).
+
+**Near-miss / held relation / centring intent.** `anwc align` (`packages/cli/src/align.ts`, `Align 0.1` in `packages/protocol/src/align.ts`). A *near-miss* is a sibling that misses an edge, gap or centring relation by more than 0.5 px and at most the tolerance, where the others hold it within 0.5 px; it is an inference, not a rule violation. A *held relation* is one that holds exactly (`held` counts). *Centring intent* is the page asking for a child to be centred (auto inline margins, or a centring flex or grid parent), read by `centringIntent` in `packages/runtime/src/index.ts`; only those children are checked for centring. `data-anwc-allow="alignment"` acknowledges a near-miss.
+
 ## State replay
 
 **State manifest.** A declared, replayable list of UI states: `StateManifest 0.1` with `baseUrl` and `scenarios`. `stateManifestSchema` in `packages/cli/src/manifest.ts`; run by `anwc check` via `packages/cli/src/runner.ts`.

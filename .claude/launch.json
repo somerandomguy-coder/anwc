@@ -20,6 +20,12 @@
       "port": 4177
     },
     {
+      "name": "anwc-tools-lab",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--workspace=@anwc/tools-lab", "--", "--host", "127.0.0.1", "--port", "4178", "--strictPort"],
+      "port": 4178
+    },
+    {
       "name": "anwc-studio",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "anwc", "--", "studio", "--port", "4180", "--no-open"],

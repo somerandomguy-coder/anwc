@@ -2,9 +2,18 @@
 
 > This is the completed-work record. Start at [STATUS](STATUS.md) for current state and [PHASE_4](PHASE_4.md) for remaining work. Entries below are retained as evidence, not an active task list.
 
-Last updated: 2026-11-30, Australia/Sydney. Entries are roughly newest first at the top, with some late-November entries appended at the end.
+Last updated: 2026-12-01, Australia/Sydney. Entries are roughly newest first at the top, with some late-November entries appended at the end.
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
+
+## 2026-12-01 — New tools: explain, sweep, align
+
+- **Prior art** (two research passes, sources in [POSITIONING](POSITIONING.md)): renderlint (github.com/ngocanhnckh/renderlint, about 800 stars) already samples widths, checks focus and dead controls and links findings to source, so focus walk and dead-click detection were dropped. Nobody explains why a blocker is on top in text, finds exact width ranges outside the ReDeCheck research prototype, or reports alignment near-misses without a hand-written spec, so those three were built.
+- **Built:** `anwc explain`, `anwc sweep` and `anwc align` (Explain, Sweep and Align 0.1, PROTOCOL §12–14; envelope commands added). Runtime: `packages/runtime/src/stacking.ts` and an `__ANWC__.explain` API (`elementForNodeId`, hit test, style probes, centring intent) exposed by the Vite plugin and the runtime-only bundle. CLI: `explain.ts`, `sweep.ts`, `align.ts`, the CDP stylesheet resolver `css-source.ts`, and `page-session.ts` (page opening and capture moved out of `index.ts`, behaviour unchanged). New example `examples/tools-lab` (port 4178) with `stacking-trap`, `band-clip` and `near-miss`, each broken and healthy. `scripts/demo-tools.mjs` with `demo:tools`, `demo:explain`, `demo:sweep` and `demo:align`; CI runs `demo:tools`.
+- **Caught while building, before landing:** explain called a button "trapped" under a positioned `z-index: auto` parent, which is not a stacking context (its own measured what-if unblocked it); `align` flagged gaps between unlike page sections (header, nav, paragraph) on the landing and dashboard apps, so gap runs now need siblings with the same tag; media-condition changes were only reported where captures happened to be 1 px apart, so they are now narrowed with resize plus `matchMedia`.
+- **Oracles:** browser hit test for the paint-order model (160 generated stacking trees, 156 known, all agree) and for every what-if (stylesheet overrides in a fresh page); a stylesheet text search for the reported CSS lines; fresh-load `inspect` on both sides of both sweep edges; plain DOM geometry for the three near-misses.
+- **Local workspace:** `packages/protocol/test/fixtures.ts`, committed and imported by 20 test files, was missing from the working tree when the session started; it was restored from HEAD so the suite could run.
+- Windows 11, Node 24.18, PowerShell: `npm run test:integration` exit 0 in 152 s (typecheck; Vitest 38 files, 537 tests, 98 s; Playwright 74 passed in 30 s; build). New tests: `tests/unit/explain.test.ts` 18, `sweep.test.ts` 17, `align.test.ts` 17; `tests/browser/explain.spec.ts` 5, `explain.property.spec.ts` 1, `sweep.spec.ts` 2, `align.spec.ts` 3. `tests/unit/doc-drift.test.ts` now expects the three new commands. `npm run demo` 0, `npm run demo:cheat` 0, `npm run demo:tools` 0 (15 s). Linux evidence: the CI run for this commit.
 
 ## 2026-11-30 — Cleanup, property tests and speed work merged
 

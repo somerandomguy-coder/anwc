@@ -14,7 +14,7 @@ export type AnwcPluginOptions = {
 };
 
 function runtimeModule(sourcesByModule: Record<string, Record<string, SourceRef>>, runtimeVersion: string): string {
-  return `import { capture, configureRuntime } from '@anwc/runtime';
+  return `import { capture, configureRuntime, explainApi } from '@anwc/runtime';
 const sourcesByModule = ${JSON.stringify(sourcesByModule)};
 const manifest = {};
 const pendingSources = window.__ANWC_PENDING_SOURCES__ ??= {};
@@ -28,7 +28,7 @@ for (const [moduleId, sources] of Object.entries(sourcesByModule)) registerSourc
 for (const [moduleId, sources] of Object.entries(pendingSources)) if (!(moduleId in sourcesByModule)) registerSources(moduleId, sources);
 const sourceForSite = (siteId) => manifest[siteId] ?? null;
 configureRuntime({ sourceLookup: sourceForSite, runtimeVersion: ${JSON.stringify(runtimeVersion)} });
-window.__ANWC__ = { version: '0.1', capture, sourceForSite, registerSources };
+window.__ANWC__ = { version: '0.1', capture, sourceForSite, registerSources, explain: explainApi };
 if (import.meta.hot) import.meta.hot.accept();`;
 }
 

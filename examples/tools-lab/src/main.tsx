@@ -1,0 +1,66 @@
+import { createRoot } from 'react-dom/client';
+import { useState } from 'react';
+import './styles.css';
+
+/**
+ * Seeded cases for the explain, sweep and align tools. Each case has a broken variant with one
+ * planted defect and a healthy control that differs only in that defect.
+ */
+const caseIds = ['stacking-trap', 'band-clip', 'near-miss'] as const;
+type CaseId = typeof caseIds[number];
+
+function StackingTrap({ broken, onPay }: { broken: boolean; onPay: () => void }) {
+  return <div className={`checkout-row ${broken ? 'trap' : ''}`}>
+    <section className="summary-card" aria-label="Order summary">
+      <h2>Order summary</h2>
+      <p>2 items, ready to ship.</p>
+      <button data-anwc-key="pay-now" data-anwc-expect="interactive" onClick={onPay}>Pay now</button>
+    </section>
+    <aside className="promo-banner">Spring offer: free returns</aside>
+  </div>;
+}
+
+function BandClip({ broken, onPick }: { broken: boolean; onPick: (plan: string) => void }) {
+  const tiers = ['Solo', 'Team', 'Company'];
+  return <section className={`tiers ${broken ? 'band' : ''}`} aria-label="Plans">
+    {tiers.map((tier) => <article className="tier" key={tier}>
+      <h2>{tier}</h2>
+      <p>Everything in the plan, billed once a year.</p>
+      <button data-anwc-key={`${tier.toLowerCase()}-annual`} data-anwc-expect={tier === 'Team' ? 'interactive' : undefined} onClick={() => onPick(tier)}>Start the annual {tier} plan</button>
+    </article>)}
+  </section>;
+}
+
+function NearMiss({ broken, allowPrice }: { broken: boolean; allowPrice: boolean }) {
+  return <div className={broken ? 'near' : ''}>
+    <h2 className="hero-title" data-anwc-key="hero-title">Plans for every team</h2>
+    <section className="card" aria-label="Featured plan">
+      <h3 data-anwc-key="card-title">Team</h3>
+      <p className="price" data-anwc-key="card-price" data-anwc-allow={allowPrice ? 'alignment' : undefined}>$24 per seat</p>
+      <p data-anwc-key="card-copy">Shared projects, reports and approvals.</p>
+      <ul className="features">
+        <li>Projects</li>
+        <li>Reports</li>
+        <li>Approvals</li>
+        <li data-anwc-key="last-feature">Audit log</li>
+      </ul>
+    </section>
+  </div>;
+}
+
+function App() {
+  const search = new URLSearchParams(location.search);
+  const caseId = (caseIds.find((value) => value === search.get('case')) ?? 'stacking-trap') as CaseId;
+  const broken = search.get('variant') !== 'healthy';
+  const [status, setStatus] = useState('Nothing chosen yet');
+  return <main className="lab" data-anwc-scenario={`tools-${caseId}-${broken ? 'broken' : 'healthy'}`}>
+    <h1>ANWC tools lab</h1>
+    <nav aria-label="Cases">{caseIds.map((id) => <a key={id} href={`/?case=${id}&variant=${broken ? 'broken' : 'healthy'}`}>{id}</a>)}<a href={`/?case=${caseId}&variant=${broken ? 'healthy' : 'broken'}`}>View {broken ? 'healthy' : 'broken'}</a></nav>
+    {caseId === 'stacking-trap' && <StackingTrap broken={broken} onPay={() => setStatus('Payment started')} />}
+    {caseId === 'band-clip' && <BandClip broken={broken} onPick={(plan) => setStatus(`${plan} plan chosen`)} />}
+    {caseId === 'near-miss' && <NearMiss broken={broken} allowPrice={search.get('allow') === 'price'} />}
+    <p id="status" role="status">{status}</p>
+  </main>;
+}
+
+createRoot(document.getElementById('root')!).render(<App />);

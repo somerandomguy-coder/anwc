@@ -1,6 +1,6 @@
 # Working on ANWC as an agent
 
-ANWC is a development-only React/Vite JSX transform plus a Chromium collector, with a CLI (`inspect`, `report`, `check`, `diff`, `doctor`, `studio`) and a studio UI. This page tells a contributing agent where the truth lives, which commands exist, and what "done" means. It does not restate capability claims; those belong to STATUS.
+ANWC is a development-only React/Vite JSX transform plus a Chromium collector, with a CLI (`inspect`, `report`, `check`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`) and a studio UI. This page tells a contributing agent where the truth lives, which commands exist, and what "done" means. It does not restate capability claims; those belong to STATUS.
 
 ## Where the truth lives
 
@@ -32,9 +32,13 @@ Root `package.json` scripts (run from the repo root):
 | `npm run test:browser` | `playwright test` over `tests/browser`; starts the example apps itself. |
 | `npm run test:integration` | typecheck, unit, browser and build in sequence. Run once at a batch boundary, not after every edit. |
 | `npm run dev` | Starts the demo shop (`vite examples/shop`). Pass `-- --host 127.0.0.1 --port 4175 --strictPort`. |
-| `npm run anwc -- <command>` | Runs the CLI from source via `tsx`: `inspect`, `report`, `check`, `diff`, `doctor`, `studio`. |
+| `npm run anwc -- <command>` | Runs the CLI from source via `tsx`: `inspect`, `report`, `check`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`. |
 | `npm run demo` | Measures the seeded checkout defect, repairs a disposable copy under `artifacts/demo`, and runs `check --baseline`; exit 0 only for a verified repair whose independent click went from failing to working. The script header shows how to pause between steps. |
 | `npm run demo:cheat` | Same demo with a fake repair that hides the button; passes only if ANWC rejects it. |
+| `npm run demo:tools` | Runs `explain`, `sweep` and `align` on the seeded tools lab (`examples/tools-lab`) next to each healthy control; exit 0 only when every planted defect is found and every control is clean. |
+| `npm run demo:explain` | The `explain` part of `demo:tools` only. |
+| `npm run demo:sweep` | The `sweep` part of `demo:tools` only. |
+| `npm run demo:align` | The `align` part of `demo:tools` only. |
 | `npm run bench -- <command>` | Runs the evaluator CLI (`packages/benchmark`), for example `validate`, `practice-setup`, `practice-dryrun`. See [docs/EVALUATOR_SETUP.md](docs/EVALUATOR_SETUP.md). |
 | `npm run pack:packages` | Packs the local alpha tarballs. |
 
@@ -44,7 +48,7 @@ Focused runs: `npx vitest run tests/unit/diff.test.ts`, `npx playwright test tes
 npx vite build --config packages/studio/vite.config.ts packages/studio
 ```
 
-Every `--format json` result (and all `check` output) is one `Envelope 0.1` on stdout: `{ version, ok:true, command, data }` or `{ version, ok:false, command, error }` ([PROTOCOL §7](docs/PROTOCOL.md)); branch on `ok` and `error.code`, not on the exit code. Files written with `--output` stay bare payloads. `diff` and `check` data carry per-finding `verdict`/`reason` pairs with summary counts ([PROTOCOL §9](docs/PROTOCOL.md)); `diff` exit 0 still needs `verified-repair`, which it cannot reach: two saved captures execute nothing. `check --baseline DIR` is the only CLI path to `verified`, and then exit 0 needs `baseline.repairVerified`. `report --node-id` takes only capture-scoped refs (`c_<8 hex>:n34`, [PROTOCOL §10](docs/PROTOCOL.md)). Exit codes: 0 ok; 1 structured error (`ok:false`) or a failed gate with `ok:true` (`inspect --fail-on` match, `check` not `passedAll` or, with a baseline, not `repairVerified`, `diff` not `verified-repair`, unhealthy `doctor`); 2 usage error (`INVALID_USAGE`); 3 `inspect` only, incomplete or unsettled evidence (`exitCode` and `run` in `packages/cli/src/index.ts`).
+Every `--format json` result (and all `check` output) is one `Envelope 0.1` on stdout: `{ version, ok:true, command, data }` or `{ version, ok:false, command, error }` ([PROTOCOL §7](docs/PROTOCOL.md)); branch on `ok` and `error.code`, not on the exit code. Files written with `--output` stay bare payloads. `diff` and `check` data carry per-finding `verdict`/`reason` pairs with summary counts ([PROTOCOL §9](docs/PROTOCOL.md)); `diff` exit 0 still needs `verified-repair`, which it cannot reach: two saved captures execute nothing. `check --baseline DIR` is the only CLI path to `verified`, and then exit 0 needs `baseline.repairVerified`. `report --node-id` takes only capture-scoped refs (`c_<8 hex>:n34`, [PROTOCOL §10](docs/PROTOCOL.md)). Exit codes: 0 ok; 1 structured error (`ok:false`) or a failed gate with `ok:true` (`inspect --fail-on` or `sweep --fail-on` match, `check` not `passedAll` or, with a baseline, not `repairVerified`, `diff` not `verified-repair`, unhealthy `doctor`); 2 usage error (`INVALID_USAGE`); 3 `inspect`, `explain`, `sweep` and `align` only, incomplete or unsettled evidence (`exitCode` and `run` in `packages/cli/src/index.ts`). `explain` and `align` results are data: an unexplained finding or a near-miss never fails the exit code ([PROTOCOL §12–14](docs/PROTOCOL.md)).
 
 ### Ports
 
@@ -53,6 +57,7 @@ Every `--format json` result (and all `check` output) is one `Envelope 0.1` on s
 | Demo shop (`examples/shop`) | 4175 | README, TESTING, `.claude/launch.json`, studio presets (`packages/studio/src/data/targets.ts`, `packages/cli/src/studio-presets.ts`) |
 | Landing/pricing (`examples/landing`) | 4176 | TESTING, `.claude/launch.json`, studio presets, `playwright.config.ts` |
 | Dashboard (`examples/dashboard`) | 4177 | TESTING, `.claude/launch.json`, studio presets, `playwright.config.ts` |
+| Tools lab (`examples/tools-lab`) | 4178 | TESTING, `.claude/launch.json`, `playwright.config.ts` (the demo script starts its own server) |
 | Studio (`anwc studio`) | 4180 | default in `packages/cli/src/studio.ts`, `.claude/launch.json` |
 | Shop under Playwright | 4173 | `playwright.config.ts` only; nothing else should point at 4173 (see [the preset port lesson](docs/solutions/studio-preset-port-mismatch.md)). |
 
