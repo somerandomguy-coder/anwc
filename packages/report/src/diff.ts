@@ -512,6 +512,33 @@ export function compareRepairs(
         });
         continue;
       }
+      // A before finding with the same rule whose target found no unique match (no key, no source
+      // identity, or several candidates) may be this very finding on the same element: it is not new.
+      const unmatchedTwin = beforeFindings.find((bf) => {
+        if (bf.code !== aFinding.code || bf.target.tag !== aFinding.target.tag) return false;
+        const match = targetMatches.find((m) => m.beforeNode?.nodeId === bf.target.nodeId);
+        if (!match || match.afterNode) return false;
+        const bKey = bf.target.semanticKey;
+        const aKey = aFinding.target.semanticKey;
+        return !(bKey && aKey && bKey !== aKey);
+      });
+      if (unmatchedTwin) {
+        const ambiguous = targetMatches.find((m) => m.beforeNode?.nodeId === unmatchedTwin.target.nodeId)?.strategy === 'ambiguous';
+        findingComparisons.push({
+          comparisonId: `comp_new_${aFinding.findingId}`,
+          status: 'inconclusive',
+          ...verdictFor(ambiguous ? 'target_ambiguous' : 'target_retention_unknown'),
+          targetKey: aFinding.target.semanticKey ? `key:${aFinding.target.semanticKey}` : `node:${aFinding.target.nodeId}`,
+          ruleCode: aFinding.code,
+          target: aFinding.target,
+          beforeFinding: null,
+          afterFinding: aFinding,
+          explanation: `Finding '${aFinding.code}' in the after capture may be the before finding '${unmatchedTwin.findingId}' on the same element, whose target could not be matched uniquely. It is not shown to be new.`,
+          targetRetained: false,
+          coverageAdequate: after.coverage.complete
+        });
+        continue;
+      }
       findingComparisons.push({
         comparisonId: `comp_new_${aFinding.findingId}`,
         status: 'new-finding',

@@ -12,7 +12,7 @@ ANWC is a development-only verifier for React/Vite UIs. A Vite plugin stamps eac
 | Agent output | `--format json` | One `Envelope 0.1` per command with closed error codes and retry safety ([PROTOCOL §7](PROTOCOL.md)). Capture-scoped references (`c_<hash>:n34`) refuse stale or ambiguous lookups ([§10](PROTOCOL.md)). |
 | Reports | `anwc report` | Offline HTML and Markdown, compact summary and detail queries. |
 | Replay declared states | `anwc check MANIFEST` | Navigate, click, fill, scroll, wait, capture; behaviour assertions. |
-| Verdicts on a repair | `anwc diff`, `anwc check --baseline DIR` | Per-finding `verified`, `unverified` or `contradicted` with a closed reason ([§9](PROTOCOL.md)). Only `check --baseline` can reach `verified`: an unforced click on the same element must turn an assertion from failing to passing. Hiding, deleting or disabling the target is contradicted. |
+| Verdicts on a repair | `anwc diff`, `anwc check --baseline DIR` | Per-finding `verified`, `unverified` or `contradicted` with a closed reason ([§9](PROTOCOL.md)). Only `check --baseline` can reach `verified`: an unforced click on the same element must turn an assertion from failing to passing. Hiding or deleting the target is contradicted; disabling it is never verified (`unverified(measurement_unsupported)` for pointer findings). |
 | Setup check | `anwc doctor` | Node, Chromium, localhost and project configuration. |
 | Studio | `anwc studio` | Live page beside the measured overlay, findings with source lines, a copyable agent brief, before/after verdicts. Built-in examples are real recorded captures. |
 | Demo | `npm run demo`, `npm run demo:cheat` | A real repair ends `VERIFIED`; a fake repair that hides the button ends `CONTRADICTED`. |
@@ -24,6 +24,8 @@ ANWC is a development-only verifier for React/Vite UIs. A Vite plugin stamps eac
 - Last full local run (Windows, Node 24.18, 2026-11-25): 418 unit tests and 57 browser tests passed.
 - Each of the nine rules is checked against an independent browser oracle with a planted defect, a healthy control and edge cases; disabling a rule fails the suite.
 - Dependencies were updated within their major versions on 2026-11-30 (Vite 6.4.6, Vitest 3.2.7, Playwright 1.65.1); `npm audit` still lists Vitest and Zod advisories that need major upgrades (Vitest 5, Zod 4). They affect development tooling only.
+
+**2026-11-30, property tests.** Every fixed bug we could find is in [BUG_LEDGER](BUG_LEDGER.md) (60: 32 guarded by property tests or exhaustive checks, 21 by examples only, 7 not automatable), and the invariants the code relies on are in [INVARIANTS](INVARIANTS.md) with their evidence level (fast-check, fixed seed by default; nothing is formally proved). The property tests found and this change fixed four bugs: a false `TEXT_LINE_BUDGET_EXCEEDED` on one line of mixed font sizes, a false `CLIPPED_BY_ANCESTOR` in CSS-zoomed scrollers with a border, `diff` calling an unchanged unkeyed finding a regression (every `--runtime-only` re-capture), and page text with Unicode line breaks escaping its line in agent text output. A 32-bit ref-scope collision is recorded, not fixed.
 
 ## Limits
 

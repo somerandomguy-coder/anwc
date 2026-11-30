@@ -12,7 +12,7 @@ function known<T>(value: T, maxSamples: number, extra: string[] = []): Assessmen
   };
 }
 
-function intersection(a: Rect, b: Rect): Rect | null {
+export function intersection(a: Rect, b: Rect): Rect | null {
   const left = Math.max(a.x, b.x);
   const top = Math.max(a.y, b.y);
   const right = Math.min(a.x + a.width, b.x + b.width);
@@ -32,7 +32,7 @@ const gridOrder: ReadonlyArray<readonly [number, number]> = [
  * each grid position is taken from every fragment in order before the next position, so every
  * fragment's centre comes first. One box gives the plain 5x5 sequence.
  */
-function samplePoints(boxes: Rect[], limit: number, devicePixelRatio: number): Array<{ x: number; y: number }> {
+export function samplePoints(boxes: Rect[], limit: number, devicePixelRatio: number): Array<{ x: number; y: number }> {
   const usable = boxes.filter((box) => box.width > 0 && box.height > 0);
   const unique = new Map<string, { x: number; y: number }>();
   for (const [column, row] of gridOrder) for (const box of usable) {

@@ -13,7 +13,8 @@ export function sampleCounts(finding: AnyFinding): { tested: number; blocked: nu
  * labels are quoted as data and flattened to one line.
  */
 export function agentBrief(finding: AnyFinding): string {
-  const quote = (text: string) => JSON.stringify(text.replace(/\s+/g, ' ').slice(0, 120));
+  // \s misses NEL (U+0085), a Unicode line break JSON.stringify leaves raw; fold it too.
+  const quote = (text: string) => JSON.stringify(text.replace(/[\s\u{85}]+/gu, ' ').slice(0, 120));
   const target = 'target' in finding ? finding.target : null;
   const blockers = 'blockers' in finding && Array.isArray(finding.blockers) ? finding.blockers : [];
   const measured = 'measuredVsExpected' in finding ? finding.measuredVsExpected : null;

@@ -1,4 +1,5 @@
 import { captureScope, formatNodeRef, parseNodeRef, type Measurement, type Snapshot, type SourceRef } from '@anwc/protocol';
+import { printableLine } from './format.js';
 import { createReport } from './model.js';
 import type { Report, ReportFinding, ReportNodeRef } from './schema.js';
 import {
@@ -461,7 +462,8 @@ export function formatAgentSummaryText(summary: AgentSummary, options?: { maxCha
     }
   }
 
-  const result = lines.join('\n');
+  // Each entry is one line; labels and messages are page text, so none may break it.
+  const result = lines.map(printableLine).join('\n');
   if (result.length > maxChars) {
     return `${result.slice(0, maxChars - 40)}\n... [output truncated by character budget]`;
   }
@@ -540,6 +542,6 @@ export function formatAgentDetailText(detail: AgentFindingDetail): string {
     lines.push(`Suggested Action: ${detail.repairContext.suggestedAction}`);
   }
 
-  return lines.join('\n');
+  return lines.map(printableLine).join('\n');
 }
 
