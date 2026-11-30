@@ -234,7 +234,9 @@ npm run anwc -- inspect http://127.0.0.1:5173 --fail-on error
 
 | Option | Default | Semantics |
 | --- | --- | --- |
-| `--viewport WxH` | `1440x900` | Positive integers; reject malformed/out-of-budget dimensions |
+| `--viewport WxH` | `1440x900` | Positive integers; reject malformed/out-of-budget dimensions. A comma-separated list (`390x844,1440x900`) captures each size in one run (§11) |
+| `URL [URL...]` | one URL | Several URLs capture each one in one run (§11) |
+| `--concurrency N` | 1 | Several targets only: captures running at once, 1 to 8 (§11) |
 | `--format text\|json` | `text` | JSON preserves full structured evidence |
 | `--output path` | stdout | Write the bare payload (or text) to file when supplied; errors still go to stdout (JSON) or stderr (text); see §7 |
 | `--limit N` | 40 | Text findings cap; JSON findings remain complete within capture budget |
@@ -323,7 +325,7 @@ Empty optional fields are omitted, never `null`. `data` is always present when `
 
 | Command and mode | `data` |
 | --- | --- |
-| `inspect --format json` | Snapshot 0.1 |
+| `inspect --format json` | Snapshot 0.1; InspectBatch 0.1 when the run has several URL x viewport targets (§11) |
 | `report --format json` | Report 0.1 |
 | `report --query summary --format json` | AgentSummary 0.1 |
 | `report --query detail --format json` | AgentFindingDetail 0.1 |
@@ -471,3 +473,35 @@ A bare node id (`n34`) is only meaningful inside one capture: after HMR or a re-
 | A ref to a node not in the file | `INVALID_USAGE` (`NODE_NOT_FOUND`) |
 
 Consumer impact: `--node-id n34` used to filter and now fails. `--query detail --finding-id` no longer accepts a node id in place of a finding id. The hash covers the schema-parsed Snapshot, so reformatting a saved file keeps its refs valid, while any change of content does not. The studio's browser bundle aliases `node:crypto` to a real SHA-256 (`packages/studio/src/crypto-shim.ts`, since 2026-11-25), so refs computed there equal the CLI's (property-tested in `tests/unit/report.property.test.ts`). The scope is 32 bits of the hash: two different captures can share it (a constructed pair is pinned in that test), so a ref is a guard against mistakes, not proof of identity.
+
+## 11. Several captures in one run: InspectBatch 0.1
+
+`anwc inspect` captures every URL at every viewport when it is given more than one target: several URLs (`anwc inspect URL1 URL2`), a comma-separated viewport list (`--viewport 390x844,768x1024,1440x900`), or both. Executable schema: `packages/protocol/src/inspect-batch.ts` (`inspectBatchSchema`, `INSPECT_BATCH_MAX_TARGETS`). Builders: `packages/cli/src/inspect-batch.ts`; capture loop: `inspectBatch` in `packages/cli/src/index.ts`.
+
+- **One target is unchanged.** One URL with one viewport (or none) prints a bare Snapshot 0.1 in `data`, byte for byte as before; the batch shape appears only for two or more targets.
+- **Order.** URLs in argument order, then viewports in argument order. A URL may appear before, between or after options. At most 50 targets per run (`INVALID_USAGE` / `INVALID_OPTION_VALUE` above that). Every target is validated before a browser starts, so a bad second URL is a usage error with exit 2. A repeated `--viewport` flag still means "the last one wins"; use a list.
+- **Isolation.** One browser is launched for the run. Every capture gets its own browser context (no shared cookies, storage or cache) and a fresh navigation, and `--timeout-ms`, `--ready-selector`, `--runtime-only`, `--limit` and `--max-chars` apply to each capture as they would to a single run. Each Snapshot is therefore what a single-target `inspect` of that target produces; ids, clock times and durations differ as they do between any two runs.
+- **`--concurrency N`** (1 to 8, default 1) runs up to N captures at the same time, each still in its own context. Results are listed in target order either way. Concurrent captures compete for CPU, so a page whose readiness depends on timing can settle differently than it would alone; keep the default when that matters.
+
+```ts
+type InspectBatch = {
+  schemaVersion: '0.1';
+  kind: 'inspect-batch';
+  captures: Array<
+    | { index: number; url: string; viewport: { width: number; height: number }; ok: true; exitCode: 0 | 1 | 3; snapshot: Snapshot }
+    | { index: number; url: string; viewport: { width: number; height: number }; ok: false; exitCode: 1 | 2; error: EnvelopeError }
+  >;
+  summary: { captures: number; succeeded: number; failed: number; incomplete: number; findings: { error: number; warning: number; info: number } };
+  timingsMs: { browserLaunch: number; total: number };
+};
+```
+
+A capture's `exitCode` is what a single-target run of it would exit with; `error` is the `error` that run would print (same codes, recovery and `retry`, §7). One failing capture does not stop the others, and the envelope stays `ok:true`: branch on `data.summary.failed` and on each capture's `ok`. Only a failure before any capture (usage, `BROWSER_MISSING`, `BROWSER_LAUNCH_FAILED`) is an `ok:false` envelope.
+
+**Exit code of a batch:** `1` when any capture failed; otherwise `3` when any capture is incomplete or unsettled (`summary.incomplete`); otherwise `1` when any capture met `--fail-on`; otherwise `0`. `2` stays a usage error.
+
+**Text** prints each capture's single-run text under a `[i/N] URL WxH` line (a failed capture prints `ANWC CODE: message` and its recovery line there, on stdout), then one line: `inspect batch | N captures | S succeeded | F failed | I incomplete or unsettled | findings: E error, W warning, I info | one browser launch`.
+
+**`--output FILE`** writes the bare InspectBatch (JSON) or the text. `report`, `diff` and the studio read one Snapshot; give them `captures[i].snapshot`.
+
+Consumer impact: none for single-target runs. A script that passed a comma in `--viewport` used to get a usage error and now gets a batch.

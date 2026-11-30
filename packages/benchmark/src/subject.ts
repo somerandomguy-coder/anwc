@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
@@ -183,6 +184,49 @@ async function collectFilesRecursively(dir: string, baseDir: string = dir): Prom
     }
   }
   return results;
+}
+
+/**
+ * Lockfiles generated in this process, keyed by everything `npm install --package-lock-only` reads
+ * from the workspace: every package.json (path and bytes), plus the Node and npm versions.
+ * Preparing several pairs of one application (each fixture state, both arms of every pair) would
+ * otherwise resolve the same dependency tree again, several seconds of npm each time.
+ */
+const generatedLockfiles = new Map<string, Promise<Buffer>>();
+
+async function lockfileInputsKey(workspace: string, npmCli: string): Promise<string> {
+  const manifests = (await collectFilesRecursively(workspace)).filter((file) => file.endsWith(`${sep}package.json`) || file === join(workspace, 'package.json'));
+  const hash = createHash('sha256').update(`${process.version}\0${npmCli}\0`);
+  for (const file of manifests.map((path) => normalizedPath(relative(workspace, path))).sort()) {
+    hash.update(`${file}\0`).update(await readFile(join(workspace, file))).update('\0');
+  }
+  return hash.digest('hex');
+}
+
+async function writeMatchingLockfile(workspace: string): Promise<void> {
+  const rawNpmCli = process.env.npm_execpath;
+  if (!rawNpmCli) throw new Error('npm_execpath is unavailable');
+  const npmCli = rawNpmCli.replace(/npx-cli\.js$/, 'npm-cli.js').replace(/npx$/, 'npm');
+  const key = await lockfileInputsKey(workspace, npmCli);
+  const lockPath = join(workspace, 'package-lock.json');
+  const known = generatedLockfiles.get(key);
+  if (known) {
+    await writeFile(lockPath, await known);
+    return;
+  }
+  const generated = (async () => {
+    const npmEnv: NodeJS.ProcessEnv = { ...process.env, PATH: process.env.PATH };
+    delete npmEnv.NODE_OPTIONS;
+    await pExecFile(process.execPath, [npmCli, 'install', '--package-lock-only', '--ignore-scripts'], { cwd: workspace, env: npmEnv });
+    return readFile(lockPath);
+  })();
+  generatedLockfiles.set(key, generated);
+  try {
+    await generated;
+  } catch (error) {
+    generatedLockfiles.delete(key);
+    throw error;
+  }
 }
 
 /**
@@ -386,15 +430,7 @@ export async function packageSubjectWorkspace(options: SubjectPackageOptions): P
 
     // 5. Generate matching lockfile using npm tool
     try {
-      const rawNpmCli = process.env.npm_execpath;
-      if (!rawNpmCli) throw new Error('npm_execpath is unavailable');
-      const npmCli = rawNpmCli.replace(/npx-cli\.js$/, 'npm-cli.js').replace(/npx$/, 'npm');
-      const npmEnv: NodeJS.ProcessEnv = { ...process.env, PATH: process.env.PATH };
-      delete npmEnv.NODE_OPTIONS;
-      await pExecFile(process.execPath, [npmCli, 'install', '--package-lock-only', '--ignore-scripts'], {
-        cwd: stagingDir,
-        env: npmEnv
-      });
+      await writeMatchingLockfile(stagingDir);
     } catch (npmError: unknown) {
       const detail = npmError instanceof Error ? npmError.message : 'unknown npm failure';
       throw new BenchmarkPlanError([`could not generate a matching package-lock.json: ${detail}`]);

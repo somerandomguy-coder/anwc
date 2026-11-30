@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, type ExpectStatic } from 'vitest';
 import { createServer } from 'node:http';
 import { cp, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,6 +9,44 @@ import { run as runBenchmarkCli } from '../../packages/benchmark/src/main.js';
 
 /** Hosted CI machines are several times slower; only the time limits change there. */
 const CI_SLOWDOWN = process.env.CI ? 4 : 1;
+
+/*
+ * Preparing a pair costs several seconds (two npm lock generations), and most tests below only need
+ * a freshly prepared pair to start from. Each fixture state is prepared once per file, by the real
+ * preparePair, and every test gets its own copy of it, which it may edit freely. The test that is
+ * about preparation itself still calls preparePair directly. Tests that grade run concurrently: each
+ * has its own directories and ports.
+ */
+const TEMPLATE_STATES = [
+  ['pricing-blocked', 'broken'], ['pricing-blocked', 'healthy'], ['pricing-title', 'broken'],
+  ['shop-blocked-checkout', 'broken'], ['shop-blocked-checkout', 'healthy'],
+  ['dashboard-blocked-input', 'broken'], ['dashboard-blocked-input', 'healthy']
+] as const;
+let templateRoot: string;
+const templates = new Map<string, string>();
+beforeAll(async () => {
+  templateRoot = await mkdtemp(join(tmpdir(), 'anwc-pair-templates-'));
+  const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+  // Two preparations at a time: each already runs two npm processes.
+  const queue = [...TEMPLATE_STATES];
+  await Promise.all([0, 1].map(async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [fixtureId, state] = next;
+      const output = join(templateRoot, `${fixtureId}-${state}`);
+      await preparePair({ sourceRoot, output, fixtureId, state, ordinaryPort: 4181, assistedPort: 4182, practice: true });
+      templates.set(`${fixtureId}-${state}`, output);
+    }
+  }));
+}, CI_SLOWDOWN * 180_000);
+afterAll(async () => { if (templateRoot) await rm(templateRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+
+/** A pair at `output`, equal to what `preparePair` writes for this fixture state (copied from the file's prepared template). */
+async function freshPair(output: string, fixtureId: string, state: 'broken' | 'healthy' = 'broken'): Promise<{ ordinary: string; assisted: string; receipt: string }> {
+  const template = templates.get(`${fixtureId}-${state}`);
+  if (!template) throw new Error(`no prepared template for ${fixtureId}-${state}`);
+  await cp(template, output, { recursive: true, errorOnExist: true, force: false });
+  return { ordinary: join(output, 'ordinary'), assisted: join(output, 'assisted'), receipt: join(output, 'receipt.json') };
+}
 
 const validPlan = () => ({
   schemaVersion: '0.1' as const,
@@ -89,7 +127,7 @@ describe('benchmark plan', () => {
     expect(matrix.pairs.map((pair) => pair.fixtureId).sort()).toEqual(allFixtures().map((fixture) => fixture.id).sort());
     expect(matrix.pairs.map((pair) => `${pair.fixtureId}:${pair.appId}:${pair.route}`).sort()).toEqual(allFixtures().map((fixture) => `${fixture.id}:${fixture.appId}:${fixture.route}`).sort());
   });
-  test('prepares matching A/B subjects and catches a one-sided app edit before a run', async () => {
+  test.concurrent('prepares matching A/B subjects and catches a one-sided app edit before a run', async ({ expect }) => {
     const root = await mkdtemp(join(tmpdir(), 'anwc-prepared-pair-'));
     const output = join(root, 'pair');
     const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -107,11 +145,10 @@ describe('benchmark plan', () => {
       await rm(root, { recursive: true, force: true });
     }
   }, CI_SLOWDOWN * 45_000);
-  test('binds declared intent to a stable key and element shape across source modules', async () => {
+  test.concurrent('binds declared intent to a stable key and element shape across source modules', async ({ expect }) => {
     const root = await mkdtemp(join(tmpdir(), 'anwc-intent-identity-'));
-    const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
     try {
-      const pair = await preparePair({ sourceRoot, output: join(root, 'pair'), fixtureId: 'pricing-blocked', ordinaryPort: 4381, assistedPort: 4382, practice: true });
+      const pair = await freshPair(join(root, 'pair'), 'pricing-blocked');
       const receipt = await readPreparedPairReceipt(pair.receipt);
       const mainPath = join(pair.ordinary, 'examples/landing/src/main.tsx');
       const original = await readFile(mainPath, 'utf8');
@@ -125,12 +162,11 @@ describe('benchmark plan', () => {
       expect((await checkReturnedSubject(receipt, pair.ordinary, 'ordinary')).filter((issue) => issue.includes('declared source intent differs'))).toEqual([]);
     } finally { await rm(root, { recursive: true, force: true }); }
   }, CI_SLOWDOWN * 20_000);
-  test('grades a broken repair independently and accepts a source-only valid repair', async () => {
+  test.concurrent('grades a broken repair independently and accepts a source-only valid repair', async ({ expect }) => {
     const root = await mkdtemp(join(tmpdir(), 'anwc-grade-repair-'));
     const output = join(root, 'pair');
-    const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
     try {
-      const pair = await preparePair({ sourceRoot, output, fixtureId: 'pricing-blocked', ordinaryPort: 4391, assistedPort: 4392, practice: true });
+      const pair = await freshPair(output, 'pricing-blocked');
       const broken = await gradeRepair({ receipt: pair.receipt, subject: pair.ordinary, condition: 'ordinary', port: 4391 });
       expect(broken.status).toBe('failed');
       expect(broken.repairVerified).toBe(false);
@@ -154,11 +190,11 @@ describe('benchmark plan', () => {
       await rm(root, { recursive: true, force: true });
     }
   }, CI_SLOWDOWN * 60_000);
-  test('enforces dirty vs scored receipt boundaries and rejects path traversal in receipt file keys', async () => {
+  test.concurrent('enforces dirty vs scored receipt boundaries and rejects path traversal in receipt file keys', async ({ expect }) => {
     const root = await mkdtemp(join(tmpdir(), 'anwc-receipt-schema-'));
     const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
     try {
-      const pair = await preparePair({ sourceRoot, output: join(root, 'pair'), fixtureId: 'pricing-title', ordinaryPort: 4191, assistedPort: 4192, practice: true });
+      const pair = await freshPair(join(root, 'pair'), 'pricing-title');
       const receipt = await readPreparedPairReceipt(pair.receipt);
       expect(receipt.scored).toBe(false);
 
@@ -189,12 +225,12 @@ describe('benchmark plan', () => {
       await rm(root, { recursive: true, force: true });
     }
   }, CI_SLOWDOWN * 30_000);
-  test('refuses certified grading on evaluator version mismatch from a separate evaluator tree', async () => {
+  test.concurrent('refuses certified grading on evaluator version mismatch from a separate evaluator tree', async ({ expect }) => {
     const root = await mkdtemp(join(tmpdir(), 'anwc-evaluator-tree-'));
     const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
     const separateEvaluator = join(root, 'separate-evaluator');
     try {
-      const pair = await preparePair({ sourceRoot, output: join(root, 'pair'), fixtureId: 'pricing-blocked', ordinaryPort: 4395, assistedPort: 4396, practice: true });
+      const pair = await freshPair(join(root, 'pair'), 'pricing-blocked');
 
       // Create a separate evaluator tree with altered grader
       await mkdir(join(separateEvaluator, 'packages/benchmark/src/fixtures'), { recursive: true });
@@ -211,11 +247,11 @@ describe('benchmark plan', () => {
       await rm(root, { recursive: true, force: true });
     }
   }, CI_SLOWDOWN * 30_000);
-  test('rejects symlinked receipts, symlinked subjects, internal symlinks, and overlapping output before staging', async () => {
+  test.concurrent('rejects symlinked receipts, symlinked subjects, internal symlinks, and overlapping output before staging', async ({ expect }) => {
     const root = await mkdtemp(join(tmpdir(), 'anwc-symlink-checks-'));
     const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
     try {
-      const pair = await preparePair({ sourceRoot, output: join(root, 'pair'), fixtureId: 'pricing-blocked', ordinaryPort: 4397, assistedPort: 4398, practice: true });
+      const pair = await freshPair(join(root, 'pair'), 'pricing-blocked');
 
       // 1. Output inside subject rejection
       const insideResult = await gradeRepair({ receipt: pair.receipt, subject: pair.ordinary, condition: 'ordinary', port: 4397, output: join(pair.ordinary, 'result.json') });
@@ -274,9 +310,8 @@ describe('benchmark plan', () => {
       await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   }, CI_SLOWDOWN * 30_000);
-  test('rejects occupied port with healthy decoy and never claims repair pass', async () => {
+  test.concurrent('rejects occupied port with healthy decoy and never claims repair pass', async ({ expect }) => {
     const root = await mkdtemp(join(tmpdir(), 'anwc-port-collision-'));
-    const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
     const decoyPort = 4441;
     const decoy = createServer((_req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html' });
@@ -285,7 +320,7 @@ describe('benchmark plan', () => {
     await new Promise<void>((resolveListen) => decoy.listen({ host: '127.0.0.1', port: decoyPort, exclusive: true }, () => resolveListen()));
 
     try {
-      const pair = await preparePair({ sourceRoot, output: join(root, 'pair'), fixtureId: 'pricing-blocked', ordinaryPort: decoyPort, assistedPort: decoyPort + 1, practice: true });
+      const pair = await freshPair(join(root, 'pair'), 'pricing-blocked');
       const result = await gradeRepair({ receipt: pair.receipt, subject: pair.ordinary, condition: 'ordinary', port: decoyPort });
       expect(result.status).toBe('infrastructure-failed');
       expect(result.exitCode).toBe(3);
@@ -297,11 +332,10 @@ describe('benchmark plan', () => {
       await rm(root, { recursive: true, force: true });
     }
   }, CI_SLOWDOWN * 30_000);
-  test('stalled install and startup timeouts give bounded labelled infrastructure results', async () => {
+  test.concurrent('stalled install and startup timeouts give bounded labelled infrastructure results', async ({ expect }) => {
     const root = await mkdtemp(join(tmpdir(), 'anwc-lifecycle-timeouts-'));
-    const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
     try {
-      const pair = await preparePair({ sourceRoot, output: join(root, 'pair'), fixtureId: 'pricing-title', ordinaryPort: 4451, assistedPort: 4452, practice: true });
+      const pair = await freshPair(join(root, 'pair'), 'pricing-title');
 
       // 1. Stalled install timeout
       const installTimeoutResult = await gradeRepair({ receipt: pair.receipt, subject: pair.ordinary, condition: 'ordinary', port: 4451, installTimeoutMs: 1 });
@@ -322,11 +356,10 @@ describe('benchmark plan', () => {
       await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   }, CI_SLOWDOWN * 45_000);
-  test('syntax crash and destructive deletions fail with bounded logs and never verify repair', async () => {
+  test.concurrent('syntax crash and destructive deletions fail with bounded logs and never verify repair', async ({ expect }) => {
     const root = await mkdtemp(join(tmpdir(), 'anwc-lifecycle-failures-'));
-    const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
     try {
-      const pair = await preparePair({ sourceRoot, output: join(root, 'pair'), fixtureId: 'pricing-blocked', ordinaryPort: 4461, assistedPort: 4462, practice: true });
+      const pair = await freshPair(join(root, 'pair'), 'pricing-blocked');
 
       // 1. Destructive deletion: remove required content while preserving declared intent
       const mainPath = join(pair.ordinary, 'examples/landing/src/main.tsx');
@@ -359,12 +392,11 @@ describe('benchmark plan', () => {
       await rm(root, { recursive: true, force: true });
     }
   }, CI_SLOWDOWN * 60_000);
-  test('repeated grades leave original files unchanged and release owned processes and ports', async () => {
+  test.concurrent('repeated grades leave original files unchanged and release owned processes and ports', async ({ expect }) => {
     const root = await mkdtemp(join(tmpdir(), 'anwc-port-release-'));
-    const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
     const testPort = 4471;
     try {
-      const pair = await preparePair({ sourceRoot, output: join(root, 'pair'), fixtureId: 'pricing-blocked', ordinaryPort: testPort, assistedPort: testPort + 1, practice: true });
+      const pair = await freshPair(join(root, 'pair'), 'pricing-blocked');
 
       const fileBefore = await readFile(join(pair.ordinary, 'examples/landing/src/main.tsx'), 'utf8');
       const taskBefore = await readFile(join(pair.ordinary, 'TASK.md'), 'utf8');
@@ -392,45 +424,45 @@ describe('benchmark plan', () => {
       await rm(root, { recursive: true, force: true });
     }
   }, CI_SLOWDOWN * 60_000);
-  async function gradeMaterializedStates(samples: ReadonlyArray<{ fixtureId: string; state: 'broken' | 'healthy'; expected: 'failed' | 'passed'; port: number; appId: 'shop' | 'landing' | 'dashboard' }>): Promise<void> {
+  async function gradeMaterializedStates(expect: ExpectStatic, samples: ReadonlyArray<{ fixtureId: string; state: 'broken' | 'healthy'; expected: 'failed' | 'passed'; port: number; appId: 'shop' | 'landing' | 'dashboard' }>): Promise<void> {
     const root = await mkdtemp(join(tmpdir(), 'anwc-materialized-apps-'));
-    const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
     try {
-      for (const sample of samples) {
-        const pair = await preparePair({ sourceRoot, output: join(root, `${sample.fixtureId}-${sample.state}`), fixtureId: sample.fixtureId, state: sample.state, ordinaryPort: sample.port, assistedPort: sample.port + 1, practice: true });
+      // The samples are independent pairs on their own ports, so they are graded at the same time.
+      const graded = await Promise.allSettled(samples.map(async (sample) => {
+        const pair = await freshPair(join(root, `${sample.fixtureId}-${sample.state}`), sample.fixtureId, sample.state);
         const exported = await readFile(join(pair.ordinary, `examples/${sample.appId}/src/main.tsx`), 'utf8');
         expect(exported).not.toContain('URLSearchParams');
         expect(exported).not.toContain('data-fixture-navigation');
         const result = await gradeRepair({ receipt: pair.receipt, subject: pair.ordinary, condition: 'ordinary', port: sample.port });
         expect(result.status, JSON.stringify(result.checks)).toBe(sample.expected);
-      }
+      }));
+      for (const outcome of graded) if (outcome.status === 'rejected') throw outcome.reason;
     } finally {
       await rm(root, { recursive: true, force: true });
     }
   }
-  test('browser-grades materialized shop states without public switching', async () => {
-    await gradeMaterializedStates([
+  test.concurrent('browser-grades materialized shop states without public switching', async ({ expect }) => {
+    await gradeMaterializedStates(expect, [
       { fixtureId: 'shop-blocked-checkout', state: 'broken', expected: 'failed', port: 4401, appId: 'shop' },
       { fixtureId: 'shop-blocked-checkout', state: 'healthy', expected: 'passed', port: 4403, appId: 'shop' }
     ]);
   }, CI_SLOWDOWN * 60_000);
-  test('browser-grades materialized landing states without public switching', async () => {
-    await gradeMaterializedStates([
+  test.concurrent('browser-grades materialized landing states without public switching', async ({ expect }) => {
+    await gradeMaterializedStates(expect, [
       { fixtureId: 'pricing-blocked', state: 'broken', expected: 'failed', port: 4409, appId: 'landing' },
       { fixtureId: 'pricing-blocked', state: 'healthy', expected: 'passed', port: 4411, appId: 'landing' }
     ]);
   }, CI_SLOWDOWN * 60_000);
-  test('browser-grades materialized dashboard states without public switching', async () => {
-    await gradeMaterializedStates([
+  test.concurrent('browser-grades materialized dashboard states without public switching', async ({ expect }) => {
+    await gradeMaterializedStates(expect, [
       { fixtureId: 'dashboard-blocked-input', state: 'broken', expected: 'failed', port: 4405, appId: 'dashboard' },
       { fixtureId: 'dashboard-blocked-input', state: 'healthy', expected: 'passed', port: 4407, appId: 'dashboard' }
     ]);
   }, CI_SLOWDOWN * 90_000);
-  test('accepts an alternative CSS-only repair while preserving pricing content and behavior', async () => {
+  test.concurrent('accepts an alternative CSS-only repair while preserving pricing content and behavior', async ({ expect }) => {
     const root = await mkdtemp(join(tmpdir(), 'anwc-css-repair-'));
-    const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
     try {
-      const pair = await preparePair({ sourceRoot, output: join(root, 'pair'), fixtureId: 'pricing-title', ordinaryPort: 4413, assistedPort: 4414, practice: true });
+      const pair = await freshPair(join(root, 'pair'), 'pricing-title');
       expect((await gradeRepair({ receipt: pair.receipt, subject: pair.ordinary, condition: 'ordinary', port: 4413 })).status).toBe('failed');
       const stylesPath = join(pair.ordinary, 'examples/landing/src/styles.css');
       await writeFile(stylesPath, (await readFile(stylesPath, 'utf8')).replace('.title-overflow { display: block; width: 34rem; white-space: nowrap; }', '.title-overflow { display: block; width: 100%; white-space: normal; }'));

@@ -1,11 +1,13 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, relative, resolve, isAbsolute } from 'node:path';
-import { chromium, type Browser, type Page } from 'playwright';
+import type { Browser, Page } from 'playwright';
+import { loadChromium } from './playwright-loader.js';
 import { createHash } from 'node:crypto';
 import { diagnose } from '@anwc/diagnostics';
-import { rawCaptureSchema, snapshotSchema, type RawCapture, type Snapshot } from '@anwc/protocol';
+import { rawCaptureSchema, snapshotSchema, type Snapshot } from '@anwc/protocol';
 import { baselineCheckpointVerdict, compareWithBaseline, type LoadedBaseline, type ReplayedCapture } from './baseline.js';
 import { BehaviorObserver } from './behavior.js';
+import { evaluateRuntimeCapture } from './capture-transfer.js';
 import { checkpointVerdict, findingVerdicts, summarizeCheckVerdicts } from './check-verdicts.js';
 import {
   CHECK_MANIFEST_VERSION,
@@ -294,11 +296,7 @@ async function captureStep(
     { timeout: t }
   ));
 
-  const raw = await deadline.bound(`capture '${step.name}'`, timeoutMs + CAPTURE_MEASURE_MARGIN, () => page.evaluate(async (opts) => {
-    const api = (window as Window & { __ANWC__?: { capture: (o: unknown) => Promise<RawCapture> } }).__ANWC__;
-    if (!api) throw new Error('ANWC runtime is missing.');
-    return api.capture(opts);
-  }, { timeoutMs }));
+  const raw = await deadline.bound(`capture '${step.name}'`, timeoutMs + CAPTURE_MEASURE_MARGIN, () => evaluateRuntimeCapture(page, { timeoutMs }, 'ANWC runtime is missing.'));
 
   const rawCapture = rawCaptureSchema.parse(raw);
   const findings = diagnose(rawCapture);
@@ -514,7 +512,7 @@ export async function runCheckSuite(options: CheckRunnerOptions): Promise<CheckR
 
   const startedAt = new Date().toISOString();
   const manifestHash = computeManifestHash(options.manifestRaw);
-  const browser = options.browser ?? (await chromium.launch({ headless: true }));
+  const browser = options.browser ?? (await (await loadChromium()).launch({ headless: true }));
   const shouldCloseBrowser = !options.browser;
 
   const scenarioResults: ScenarioExecutionResult[] = [];

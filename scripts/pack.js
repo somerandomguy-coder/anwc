@@ -90,7 +90,9 @@ export async function packAndAuditPackages(options = {}) {
 
   const results = {};
 
-  for (const pkgRel of PUBLIC_PACKAGES) {
+  // Each `npm pack` runs in its own package directory and writes a differently named tarball, so the
+  // six packs run at the same time; results keep PUBLIC_PACKAGES order.
+  const packed = await Promise.all(PUBLIC_PACKAGES.map(async (pkgRel) => {
     const pkgDir = join(root, pkgRel);
     const { stdout } = await pExecFile(cmd, [...baseArgs, 'pack', '--pack-destination', destination], {
       cwd: pkgDir,
@@ -111,14 +113,15 @@ export async function packAndAuditPackages(options = {}) {
       throw new Error(`Tarball audit failed for ${pkgJson.name} (${tarballFileName}):\n${issues.map((i) => `  - ${i}`).join('\n')}`);
     }
 
-    results[pkgJson.name] = {
+    return {
       packageName: pkgJson.name,
       tarballPath,
       files,
       issues
     };
-  }
+  }));
 
+  for (const result of packed) results[result.packageName] = result;
   return results;
 }
 

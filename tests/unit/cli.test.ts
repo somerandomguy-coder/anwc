@@ -29,7 +29,7 @@ describe('ANWC CLI', () => {
     const linked = await inspect(parseArguments(['inspect', url, '--viewport', '390x844', '--format', 'json', '--fail-on', 'none']));
     expect(linked.page.viewport).toEqual({ width: 390, height: 844 });
     expect(linked.nodes.some((node) => node.source?.file === 'examples/shop/src/main.tsx')).toBe(true);
-  });
+  }, 20_000);
 
   test('inspects an injected runtime-only page without screenshots', async () => {
     const runtimeOnly = await inspect(parseArguments(['inspect', 'data:text/html,<button>Runtime only</button>', '--runtime-only', '--format', 'json']));

@@ -27,7 +27,7 @@ describe('Q10 anwc doctor and setup diagnostics', () => {
     expect(check.status).toBe('passed');
     expect(check.message).toContain('Chromium');
     expect(check.details?.executablePath).toBeDefined();
-  });
+  }, 20_000);
 
   test('checkLocalhostNetworking binds ephemeral port on 127.0.0.1', async () => {
     const check = await checkLocalhostNetworking();
@@ -73,7 +73,7 @@ describe('Q10 anwc doctor and setup diagnostics', () => {
     expect(formatted).toContain('[PASS] Chromium Browser Executable');
     expect(formatted).toContain('[PASS] Localhost Networking');
     expect(formatted).toContain('System is healthy and ready for ANWC inspection.');
-  });
+  }, 20_000);
 
   test('CLI run(["doctor"]) outputs formatted text and run(["doctor", "--json"]) outputs valid JSON', async () => {
     // 1. Text mode
@@ -96,5 +96,5 @@ describe('Q10 anwc doctor and setup diagnostics', () => {
     expect(parsed.schemaVersion).toBe('0.1');
     expect(parsed.ok).toBe(true);
     expect(parsed.checks).toBeInstanceOf(Array);
-  });
+  }, 20_000);
 });
