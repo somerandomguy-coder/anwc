@@ -6,6 +6,10 @@ Last updated: 2026-11-30, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-11-30 — Faster, smaller, property tests: started, not merged
+
+- Three agents worked from `main` at `40f0e27`. `cleanup/smaller` finished and verified itself (Windows, Node 24: typecheck, build, unit 409/409, Playwright 57/57, both demos). `perf/faster` (multi-capture `inspect`, lazy Playwright, test-suite speedups) and `test/properties` (bug ledger, invariants, fast-check property tests, fixes for seven issues the properties found) were stopped by a usage limit and saved as unverified work-in-progress commits. All three branches are pushed and unmerged; state and next steps are in [NEXT_SESSION](NEXT_SESSION.md).
+
 ## 2026-11-30 — After the first pitch: documentation cleanup and dependency updates
 
 - Pitch on 2026-11-26: the demo ran; audience questions were "is this like Playwright MCP?" and "this looks like a UI testing tool". Recorded with accurate answers in [POSITIONING](POSITIONING.md).
