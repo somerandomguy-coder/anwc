@@ -1,7 +1,7 @@
 import { createServer } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
+import { loadChromium } from './playwright-loader.js';
 
 export interface DoctorCheck {
   id: string;
@@ -45,6 +45,7 @@ export async function checkNodeVersion(): Promise<DoctorCheck> {
 
 export async function checkChromium(): Promise<DoctorCheck> {
   try {
+    const chromium = await loadChromium();
     const execPath = chromium.executablePath();
     // Test a bounded headless launch probe
     const browser = await Promise.race([

@@ -28,16 +28,17 @@ import {
   reportSchema,
   type Report
 } from '@anwc/report';
-import { chromium, type Browser, type Page } from 'playwright';
-import { stateManifestSchema, type StateManifest, type CheckRunResult } from './manifest.js';
-import { runDoctor, formatDoctorText, type DoctorResult, type DoctorCheck } from './doctor.js';
+import type { Browser, Page } from 'playwright';
+import { loadChromium } from './playwright-loader.js';
+import { stateManifestSchema, type StateManifest } from './manifest.js';
+import { runDoctor, formatDoctorText } from './doctor.js';
 import { runCheckSuite } from './runner.js';
 import { loadBaseline } from './baseline.js';
 import { startStudioServer } from './studio.js';
+import { evaluateRuntimeCapture } from './capture-transfer.js';
 import { batchTargets, buildInspectBatch, formatInspectBatchText, inspectBatchExitCode, inspectExitCode, type BatchCaptureOutcome, type InspectTarget } from './inspect-batch.js';
 import { CliError, commandName, errorEnvelope, exitCodeForError, successEnvelope, toCliError } from './output.js';
 
-type RuntimeApi = { capture(options?: { textLimit?: number; timeoutMs?: number }): Promise<RawCapture> };
 export type CliIo = { stdout(message: string): void; stderr(message: string): void };
 
 /**
@@ -148,7 +149,11 @@ export interface InspectRequest {
   options: InspectOptions;
   targets: InspectTarget[];
   batch: boolean;
+  /** Batch only: how many captures may run at once (`--concurrency`, 1 to 8, default 1). */
+  concurrency: number;
 }
+
+export const INSPECT_MAX_CONCURRENCY = 8;
 
 export function parseInspectArguments(arguments_: string[]): InspectRequest {
   if (arguments_[0] !== 'inspect' || !arguments_[1] || arguments_[1].startsWith('-')) {
@@ -156,11 +161,12 @@ export function parseInspectArguments(arguments_: string[]): InspectRequest {
       'INVALID_USAGE',
       'Usage: anwc inspect URL [URL...] [options]',
       arguments_[0] === 'inspect' ? 'USAGE' : 'UNKNOWN_COMMAND',
-      { hint: "Run 'anwc inspect http://127.0.0.1:5173/ [options]'. Options: --viewport WIDTHxHEIGHT[,WIDTHxHEIGHT...], --format text|json, --fail-on error|warning|none, --runtime-only." }
+      { hint: "Run 'anwc inspect http://127.0.0.1:5173/ [options]'. Options: --viewport WIDTHxHEIGHT[,WIDTHxHEIGHT...], --concurrency N, --format text|json, --fail-on error|warning|none, --runtime-only." }
     );
   }
   const urls = [parseUrl(arguments_[1])];
   let viewports: Array<{ width: number; height: number }> | undefined;
+  let concurrency = 1;
   const input: Record<string, unknown> = {};
   for (let index = 2; index < arguments_.length; index += 1) {
     const option = arguments_[index]!;
@@ -170,6 +176,10 @@ export function parseInspectArguments(arguments_: string[]): InspectRequest {
     if (!value || value.startsWith('--')) throw missingValue(option);
     index += 1;
     if (option === '--viewport') viewports = viewportList(value);
+    else if (option === '--concurrency') {
+      concurrency = positiveInteger(value, option);
+      if (concurrency > INSPECT_MAX_CONCURRENCY) throw new CliError('INVALID_USAGE', `--concurrency must be from 1 to ${INSPECT_MAX_CONCURRENCY}.`, 'INVALID_OPTION_VALUE');
+    }
     else if (option === '--format' && (value === 'text' || value === 'json')) input.format = value;
     else if (option === '--output') input.output = value;
     else if (option === '--limit') input.limit = positiveInteger(value, option);
@@ -198,7 +208,7 @@ export function parseInspectArguments(arguments_: string[]): InspectRequest {
     const parsed = parseOptions(target.url, target.viewport);
     return { url: parsed.url, viewport: parsed.viewport };
   });
-  return { options, targets, batch: targets.length > 1 };
+  return { options, targets, batch: targets.length > 1, concurrency };
 }
 
 /** Parses a single-target `inspect`. A batch (several URLs or viewports) is refused; use `parseInspectArguments`. */
@@ -500,11 +510,7 @@ function isDocumentReplaced(message: string): boolean {
 }
 
 async function evaluateCapture(page: Page, options: InspectOptions): Promise<RawCapture> {
-  return page.evaluate(async (captureOptions) => {
-    const api = (window as Window & { __ANWC__?: RuntimeApi }).__ANWC__;
-    if (!api) throw new Error('ANWC runtime disappeared before capture.');
-    return api.capture(captureOptions);
-  }, { textLimit: 160, timeoutMs: options.timeoutMs });
+  return await evaluateRuntimeCapture(page, { textLimit: 160, timeoutMs: options.timeoutMs }, 'ANWC runtime disappeared before capture.') as RawCapture;
 }
 
 function cspBlocked(cause: string, violations: readonly string[], runtimeOnly: boolean): CliError {
@@ -586,7 +592,7 @@ async function capturePage(page: Page, options: InspectOptions, cspViolations: r
 
 async function launchInspectBrowser(): Promise<Browser> {
   try {
-    return await chromium.launch({ headless: true });
+    return await (await loadChromium()).launch({ headless: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes("Executable doesn't exist") || message.includes('playwright install')) {
@@ -664,28 +670,31 @@ export async function inspect(options: InspectOptions): Promise<Snapshot> {
  * A failure in one capture is recorded for that target and the run continues; only a browser that
  * cannot be launched fails the whole command.
  */
-export async function inspectBatch(options: InspectOptions, targets: readonly InspectTarget[]): Promise<InspectBatch> {
+export async function inspectBatch(options: InspectOptions, targets: readonly InspectTarget[], { concurrency = 1 }: { concurrency?: number } = {}): Promise<InspectBatch> {
   const started = performance.now();
   const browser = await launchInspectBrowser();
   const browserLaunch = Math.round(performance.now() - started);
-  const outcomes: BatchCaptureOutcome[] = [];
-  try {
-    for (const target of targets) {
-      try {
-        outcomes.push({ target, snapshot: await inspectInBrowser(browser, { ...options, url: target.url, viewport: target.viewport }) });
-      } catch (error) {
-        const cliError = toCliError(error);
-        outcomes.push({ target, error: errorEnvelope('inspect', cliError).error, exitCode: exitCodeForError(cliError) });
-      }
+  const outcomes: BatchCaptureOutcome[] = new Array(targets.length);
+  const captureOne = async (index: number): Promise<void> => {
+    const target = targets[index]!;
+    try {
+      outcomes[index] = { target, snapshot: await inspectInBrowser(browser, { ...options, url: target.url, viewport: target.viewport }) };
+    } catch (error) {
+      const cliError = toCliError(error);
+      outcomes[index] = { target, error: errorEnvelope('inspect', cliError).error, exitCode: exitCodeForError(cliError) };
     }
+  };
+  try {
+    // With --concurrency above 1, that many captures run at once, each in its own context.
+    let next = 0;
+    const workers = Array.from({ length: Math.max(1, Math.min(concurrency, targets.length)) }, async () => {
+      while (next < targets.length) await captureOne(next++);
+    });
+    await Promise.all(workers);
   } finally {
     await browser.close();
   }
   return buildInspectBatch(outcomes, options.failOn, { browserLaunch, total: Math.round(performance.now() - started) });
-}
-
-function printable(value: string): string {
-  return value.replace(/[\u0000-\u001f\u007f]/g, (character) => `\\u${character.codePointAt(0)!.toString(16).padStart(4, '0')}`);
 }
 
 export function formatText(snapshot: Snapshot, limit: number, maxChars: number): string {
@@ -918,7 +927,7 @@ export async function run(arguments_: string[], io: CliIo = { stdout: (message) 
     const request = parseInspectArguments(arguments_);
     const inspectOptions = request.options;
     if (request.batch) {
-      const batch = await inspectBatch(inspectOptions, request.targets);
+      const batch = await inspectBatch(inspectOptions, request.targets, { concurrency: request.concurrency });
       if (inspectOptions.format === 'json') {
         if (inspectOptions.output) await writeOutput(inspectOptions.output, `${JSON.stringify(batch)}\n`);
         else printEnvelope(successEnvelope('inspect', batch));
