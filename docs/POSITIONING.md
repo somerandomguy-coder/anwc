@@ -50,7 +50,9 @@ Lesson: in a short demo, ANWC reads as **"a browser automation tool"** or **"a U
 
 ## Where it isn't (yet)
 
-- The new tools have only seeded demos (`examples/tools-lab`) and the existing example apps behind them; no real-world app has been run through them yet.
+- The new tools have been run on one real app (2026-12-01: a 1,707-node Vite, React 18 and Tailwind trading dashboard, details in HISTORY). It found a real defect, a chart that overflows its 430 px slot and covers four tabs from 768 to 1529 px, and it exposed three bugs in the tools, now fixed. One app is not a sample.
+- `explain` explains the paint order, not the geometry: on that app the blocker is on top because the chart overflows its slot, and the what-ifs it measures (`z-index` on the tab) would unblock clicks while the chart still covers the tab bar. Naming why the blocker reaches the target is still open (CSS cause tracing in NEXT_SESSION).
+- Tailwind and other generated CSS get the element's JSX line as an `estimated` location for single-class utility rules, not a stylesheet line.
 - Rule coverage is narrower than renderlint's: no contrast, focus or dead-click checks.
 - The measured benefit for agents is unproven, for the old rules and for the new tools.
 

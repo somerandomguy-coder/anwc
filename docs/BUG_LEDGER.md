@@ -27,6 +27,9 @@ Property files: `tests/unit/runtime-geometry.property.test.ts`, `diff.property.t
 | # | Area | Symptom | Root cause | Property that caught it | Fix | Test |
 | --- | --- | --- | --- | --- | --- | --- |
 | N8 | test `consumer.test.ts` (intermittent CI failure) | The external-consumer test sometimes found no `h1` in its first `inspect` (CI: Linux Node 20 on `147ddf9`, both Windows jobs on `b4b906a`; passed on rerun commits and locally). | The first request to a freshly started Vite dev server can arrive while Vite is still pre-bundling React, so `#root` is empty when the capture runs, and an empty page is a settled, complete capture. | None: an intermittent timing race, seen only in CI. | The first `inspect` passes `--ready-selector h1`, the flag meant for exactly this; assertions unchanged. | E: `consumer.test` |
+| N9 | `anwc sweep` (found on a real app) | On a 1,707-node trading dashboard, `sweep` reported "0 findings" from 320 to 1920 px while `inspect` found 11 at 1440 px and 14 at 390 px. | Every capture hit the 1,500-node budget, so every width was `incomplete`, and sweep discarded all findings of an incomplete capture instead of only refusing to treat absence there as clean. | None: the unit tests only used complete captures. | Evidence is judged per finding: a settled capture proves the findings it reports; absence counts only when the finding's node was measured in full. The text no longer says "No findings at any measured width" when evidence is incomplete. | E: `sweep.test` (two incomplete-capture cases) |
+| N10 | `anwc align` (found on a real app) | Three "top edge off by 1–2.5 px" near-misses in `flex items-center` rows of the same app. | Items of different heights centred in a row have different top edges by design; their vertical centres were identical (checked in the browser: 145 px and 28 px). | None: the seeded rows had equal heights. | An edge near-miss is dropped when the element's centre on that axis matches every reference element's centre within 0.5 px; an off-centre item is still reported. | E: `align.test` (centred row, centred column, off-centre row) |
+| N11 | compiler (found on a real app) | `explain` and `inspect` named the chart covering four tabs as "(no source)" although it is a hand-written `<svg>` in `TradingChart.tsx:292`. | The compiler skipped `<svg>` together with its children since the first version; nothing recorded why. | None. | The root `<svg>` is stamped; shapes inside it are still not. | E: `compiler.test` |
 
 ## Earlier fixed bugs
 
@@ -90,9 +93,9 @@ Property files: `tests/unit/runtime-geometry.property.test.ts`, `diff.property.t
 
 | | Count |
 | --- | --- |
-| Bugs in the ledger | 61 (53 earlier, 7 found on 2026-11-30, 1 on 2026-12-01) |
+| Bugs in the ledger | 64 (53 earlier, 7 found on 2026-11-30, 4 on 2026-12-01) |
 | Guarded by a property test or exhaustive check | 32 (B01–B04, B07–B12, B14–B17, B20–B26, B28, B37–B39, N1–N7) |
-| Example tests only | 22 (B05, B06, B13, B18, B19, B27, B30–B34, B36, B43–B51, N8) |
+| Example tests only | 25 (B05, B06, B13, B18, B19, B27, B30–B34, B36, B43–B51, N8–N11) |
 | No automated guard (toolchain, platform, manual or doc-only) | 7 (B29, B35, B40–B42, B52, B53) |
 
 Partial cases are counted once, under their strongest guard: B16 and B28 also have example tests; B20's intent-stripping and key-move variants are example-only; B32 is counted as example; N5 and N6 are counted under their invariants, while the doc text itself has no automated check; N7 is a recorded counterexample, not a fix.

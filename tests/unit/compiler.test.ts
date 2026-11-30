@@ -16,10 +16,10 @@ export function Card() {
 }`;
     const result = instrument(input, options);
     expect(result).not.toBeNull();
-    expect(result?.sites.map((site) => site.tag)).toEqual(['section', 'span']);
+    expect(result?.sites.map((site) => site.tag)).toEqual(['section', 'span', 'svg']);
     expect(result?.code).toContain('<section data-anwc-site="');
     expect(result?.code).toContain('<span data-anwc-site="');
-    expect(result?.code).toContain('<svg><path /></svg>');
+    expect(result?.code).toMatch(/<svg data-anwc-site="[^"]+"><path \/><\/svg>/);
     expect(result?.code).toContain('onClick={() => 1}');
     parse(result!.code, { sourceType: 'module', plugins: ['jsx', 'typescript'] });
     expect(JSON.parse((result!.map as { toString(): string }).toString()).sources).toEqual(['fixtures/Card.tsx']);

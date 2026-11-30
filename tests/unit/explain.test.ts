@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { declarationRequests, explainSentence, formatExplainText, parseExplainArguments, whatIfPlans } from '../../packages/cli/src/explain.js';
+import { declarationRequests, explainSentence, formatExplainText, parseExplainArguments, utilityClassLocation, whatIfPlans } from '../../packages/cli/src/explain.js';
 import { explainResultSchema, explanationSchema, type ExplainElement, type ExplainResult } from '../../packages/protocol/src/index.js';
 
 const el = (nodeId: string, selector: string, tag = selector.split(/[.#[]/)[0]!): ExplainElement => ({ nodeId, tag, selector, label: '', source: null });
@@ -124,5 +124,25 @@ describe('Explain 0.1 schema', () => {
     expect(text).toContain('EVIDENCE INCOMPLETE');
     expect(text).toContain('UNEXPLAINED: The model does not cover this case.');
     expect(text).not.toContain('why (agrees');
+  });
+});
+
+describe('utilityClassLocation', () => {
+  const source = { file: 'src/Chart.tsx', line: 291, column: 7 };
+
+  test('a single-class rule the element carries points at the element line, estimated', () => {
+    expect(utilityClassLocation('.relative', ['relative', 'flex-1'], source)).toMatchObject({ file: 'src/Chart.tsx', line: 291, column: 7, status: 'estimated' });
+    expect(utilityClassLocation(String.raw`.z-\[3\]`, ['z-[3]'], source)?.method).toContain('"z-[3]"');
+    expect(utilityClassLocation(String.raw`.md\:flex`, ['md:flex'], source)).not.toBeNull();
+    expect(utilityClassLocation(String.raw`.\31 0`, ['10'], source)).not.toBeNull();
+  });
+
+  test('anything else gets no location rather than a guess', () => {
+    expect(utilityClassLocation('.relative', ['flex-1'], source)).toBeNull(); // the element lacks the class
+    expect(utilityClassLocation('.card .relative', ['relative'], source)).toBeNull(); // not one class
+    expect(utilityClassLocation(String.raw`.hover\:z-10:hover`, ['hover:z-10'], source)).toBeNull(); // pseudo-class
+    expect(utilityClassLocation('div.relative', ['relative'], source)).toBeNull();
+    expect(utilityClassLocation('.relative', ['relative'], null)).toBeNull(); // uninstrumented element
+    expect(utilityClassLocation(null, ['relative'], source)).toBeNull();
   });
 });

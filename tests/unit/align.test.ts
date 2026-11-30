@@ -106,6 +106,29 @@ describe('analyzeAlignment', () => {
     expect(analysis.nearMisses).toEqual([expect.objectContaining({ kind: 'centre', axis: 'horizontal', subjectId: 'h', offsetPx: 3, values: [103, 97] })]);
   });
 
+  test('a centred row of unequal heights is not a top-edge near-miss; an off-centre one still is', () => {
+    // From a real app: an `items-center` row where the active "5m" button is 2 px taller.
+    const row = (activeY: number) => [
+      container,
+      node('a', 'n1', { x: 0, y: activeY, width: 30, height: 22 }),
+      node('b', 'n1', { x: 40, y: 135, width: 30, height: 20 }),
+      node('c', 'n1', { x: 80, y: 135, width: 30, height: 20 }),
+      node('d', 'n1', { x: 120, y: 135, width: 30, height: 20 })
+    ];
+    expect(analyzeAlignment(snapshot(row(134)), 4).nearMisses).toEqual([]); // centres all at 145
+    expect(analyzeAlignment(snapshot(row(132)), 4).nearMisses).toEqual([expect.objectContaining({ kind: 'edge', axis: 'top', subjectId: 'a', offsetPx: -3 })]);
+  });
+
+  test('a centred column of unequal widths is not a left-edge near-miss', () => {
+    const nodes = [
+      container,
+      node('a', 'n1', { x: 100, y: 0, width: 200, height: 20 }),
+      node('b', 'n1', { x: 100, y: 30, width: 200, height: 20 }),
+      node('c', 'n1', { x: 102, y: 60, width: 196, height: 20 })
+    ];
+    expect(analyzeAlignment(snapshot(nodes), 4).nearMisses).toEqual([]);
+  });
+
   test('hidden children are ignored', () => {
     const hidden = { ...node('p', 'n1', { x: 27, y: 30, width: 300, height: 20 }), render: { hasBox: true, cssHiddenReasons: ['visibility:hidden'], effectiveOpacityZero: { status: 'known' as const, value: false, method: 'm', limitations: [] } } };
     const nodes = [container, node('a', 'n1', { x: 24, y: 0, width: 300, height: 20 }), hidden, node('c', 'n1', { x: 24, y: 60, width: 300, height: 20 })];

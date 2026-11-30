@@ -165,6 +165,22 @@ export function gapMisses(containerId: string, axis: 'row' | 'column', ordered: 
   return { misses: [], held: false };
 }
 
+/**
+ * Drops an edge near-miss whose subject is centred with its reference elements on the same axis
+ * (centres within 0.5 px): in an `align-items: center` row, a taller button's top edge differs by
+ * design. Found on a real app, where every top-edge near-miss was this case.
+ */
+export function withoutCentredEdges(result: { misses: Miss[]; held: boolean }, boxes: Map<string, { start: number; size: number }>): { misses: Miss[]; held: boolean } {
+  const centre = (id: string) => { const box = boxes.get(id); return box ? box.start + box.size / 2 : null; };
+  const misses = result.misses.filter((miss) => {
+    if (miss.subjectId === null) return true;
+    const own = centre(miss.subjectId);
+    if (own === null || miss.referenceIds.length === 0) return true;
+    return !miss.referenceIds.every((id) => { const other = centre(id); return other !== null && Math.abs(other - own) <= EXACT; });
+  });
+  return { misses, held: result.held };
+}
+
 /** Pure analysis of one snapshot. `intent` says which children the page asks to centre. */
 export function analyzeAlignment(snapshot: Snapshot, tolerance: number, intent: Map<string, CentringIntent> = new Map()): AlignAnalysis {
   const children = new Map<string, Measurement[]>();
@@ -186,7 +202,8 @@ export function analyzeAlignment(snapshot: Snapshot, tolerance: number, intent: 
       if (result.held) held.edgeGroups += 1;
     };
     if (layout === 'column') {
-      collect(edgeMisses(containerId, 'left', kids.map((node) => ({ id: node.nodeId, value: node.box!.x })), tolerance, true));
+      const horizontal = new Map(kids.map((node) => [node.nodeId, { start: node.box!.x, size: node.box!.width }]));
+      collect(withoutCentredEdges(edgeMisses(containerId, 'left', kids.map((node) => ({ id: node.nodeId, value: node.box!.x })), tolerance, true), horizontal));
       const texts = kids.map((node) => ({ id: node.nodeId, value: textLeft(node) })).filter((entry): entry is { id: string; value: number } => entry.value !== null);
       // Text-left only when the boxes themselves line up: otherwise the box edge is the finding.
       const boxesAligned = exactCluster(kids.map((node) => ({ id: node.nodeId, value: node.box!.x }))).length === kids.length;
@@ -197,7 +214,8 @@ export function analyzeAlignment(snapshot: Snapshot, tolerance: number, intent: 
       if (gaps.held) held.gapRuns += 1;
     }
     if (layout === 'row') {
-      collect(edgeMisses(containerId, 'top', kids.map((node) => ({ id: node.nodeId, value: node.box!.y })), tolerance, false));
+      const vertical = new Map(kids.map((node) => [node.nodeId, { start: node.box!.y, size: node.box!.height }]));
+      collect(withoutCentredEdges(edgeMisses(containerId, 'top', kids.map((node) => ({ id: node.nodeId, value: node.box!.y })), tolerance, false), vertical));
       const ordered = [...kids].sort((a, b) => a.box!.x - b.box!.x);
       const gaps = gapMisses(containerId, 'row', ordered, tolerance);
       nearMisses.push(...gaps.misses);

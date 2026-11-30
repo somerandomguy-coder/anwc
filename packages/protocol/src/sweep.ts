@@ -8,7 +8,9 @@ import { explainElementSchema, stylesheetLocationSchema } from './explain.js';
  *
  * A range edge is `exact` only when the neighbouring width was measured and the finding was
  * absent there. Widths whose capture was unsettled or incomplete are listed and never count as
- * clean, so an edge next to one is not exact.
+ * clean: an unsettled capture proves nothing, and an incomplete one proves the findings it reports
+ * but a finding's absence only for nodes it measured, so an edge next to an unmeasured node is not
+ * exact.
  */
 export const SWEEP_SCHEMA_VERSION = '0.1' as const;
 export const SWEEP_MAX_CAPTURES = 2_000;

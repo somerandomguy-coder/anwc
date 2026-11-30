@@ -79,22 +79,45 @@ export type WidthObservation = {
   findings: Map<string, { finding: Finding; node: Measurement | undefined }>;
   /** Media query text -> whether it matched at this width. */
   media: Map<string, boolean>;
+  /**
+   * Nodes the capture measured in full (present and not truncated). Only needed when the capture
+   * is incomplete: there, a finding's absence counts only for a node in this set.
+   */
+  inspected?: Set<string>;
 };
 
-export function usable(observation: WidthObservation | undefined): observation is WidthObservation {
-  return observation !== undefined && observation.settled && observation.complete;
+/** What one width says about one finding key. */
+export type KeyEvidence = 'present' | 'absent' | 'unknown';
+
+/**
+ * Presence needs a settled capture. Absence needs a settled capture that measured the finding's
+ * node: every node when the capture is complete, otherwise only the nodes in `inspected`. An
+ * incomplete capture (for example one that hit the node budget on a large page) still proves the
+ * findings it reports; it just cannot prove the others away.
+ */
+export function evidenceFor(observation: WidthObservation | undefined, key: string): KeyEvidence {
+  if (!observation || !observation.settled) return 'unknown';
+  if (observation.findings.has(key)) return 'present';
+  if (observation.complete) return 'absent';
+  const nodeId = key.split('|node:')[1];
+  return nodeId !== undefined && observation.inspected?.has(nodeId) === true ? 'absent' : 'unknown';
 }
 
-function sameKeys(a: WidthObservation, b: WidthObservation): boolean {
-  if (a.findings.size !== b.findings.size) return false;
-  for (const key of a.findings.keys()) if (!b.findings.has(key)) return false;
-  return true;
+/** True when some finding is measured present at one width and measured absent at the other. */
+function measuredDifference(a: WidthObservation, b: WidthObservation): boolean {
+  for (const key of new Set([...a.findings.keys(), ...b.findings.keys()])) {
+    const left = evidenceFor(a, key);
+    const right = evidenceFor(b, key);
+    if (left !== 'unknown' && right !== 'unknown' && left !== right) return true;
+  }
+  return false;
 }
 
 /**
  * Measures the grid, then bisects every interval whose two ends show different findings until
- * each change is between two neighbouring widths. An unusable (unsettled or incomplete) width
- * stops refinement of its interval, so the edges next to it stay inexact.
+ * each change is between two neighbouring widths. Only a measured difference (present at one end,
+ * measured absent at the other) is refined; an unsettled width, or one that did not measure the
+ * finding's node, stops refinement, so the edges next to it stay inexact.
  */
 export async function sweepWidths(from: number, to: number, step: number, measure: (width: number) => Promise<WidthObservation>): Promise<Map<number, WidthObservation>> {
   const observed = new Map<number, WidthObservation>();
@@ -111,7 +134,7 @@ export async function sweepWidths(from: number, to: number, step: number, measur
     if (high - low <= 1) return;
     const a = observed.get(low)!;
     const b = observed.get(high)!;
-    if (!usable(a) || !usable(b) || sameKeys(a, b)) return;
+    if (!measuredDifference(a, b)) return;
     const middle = Math.floor((low + high) / 2);
     await at(middle);
     await bisect(low, middle);
@@ -180,7 +203,7 @@ const SEVERITY_RANK = { info: 0, warning: 1, error: 2 } as const;
 export function buildSweepFindings(observed: Map<number, WidthObservation>, breakpoints: SweepBreakpoint[]): SweepFinding[] {
   const widths = [...observed.keys()].sort((a, b) => a - b);
   const keys = new Set<string>();
-  for (const observation of observed.values()) if (usable(observation)) for (const key of observation.findings.keys()) keys.add(key);
+  for (const observation of observed.values()) if (observation.settled) for (const key of observation.findings.keys()) keys.add(key);
   const breakpointAt = (width: number) => breakpoints.find((breakpoint) => breakpoint.changesAt === width) ?? null;
   const findings: SweepFinding[] = [];
   for (const key of [...keys].sort()) {
@@ -193,7 +216,7 @@ export function buildSweepFindings(observed: Map<number, WidthObservation>, brea
     let presentAt = 0;
     const edge = (width: number, outside: number | null, side: 'start' | 'end'): SweepEdge => {
       const neighbour = outside === null ? undefined : observed.get(outside);
-      const exact = outside !== null && Math.abs(outside - width) === 1 && usable(neighbour) && !neighbour.findings.has(key);
+      const exact = outside !== null && Math.abs(outside - width) === 1 && evidenceFor(neighbour, key) === 'absent';
       const changesAt = side === 'start' ? width : outside;
       return { width, outside, exact, breakpoint: exact && changesAt !== null ? breakpointAt(changesAt) : null };
     };
@@ -207,7 +230,7 @@ export function buildSweepFindings(observed: Map<number, WidthObservation>, brea
     };
     widths.forEach((width, index) => {
       const observation = observed.get(width)!;
-      const entry = usable(observation) ? observation.findings.get(key) : undefined;
+      const entry = evidenceFor(observation, key) === 'present' ? observation.findings.get(key) : undefined;
       if (!entry) { close(index); return; }
       presentAt += 1;
       latest = entry;
@@ -269,7 +292,8 @@ export async function sweepUrl(options: SweepCommandOptions): Promise<SweepResul
         for (const finding of diagnose(raw)) findings.set(`${finding.code}|node:${finding.nodeId}`, { finding, node: nodes.get(finding.nodeId) });
         captureTime += performance.now() - begun;
         captures += 1;
-        return { width, settled: raw.readiness.settled, complete: raw.coverage.complete, findings, media };
+        const inspected = new Set(raw.nodes.filter((node) => !node.truncated).map((node) => node.nodeId));
+        return { width, settled: raw.readiness.settled, complete: raw.coverage.complete, findings, media, inspected };
       };
       const observed = await sweepWidths(options.from, options.to, options.step, measure);
 
@@ -356,7 +380,8 @@ export function formatSweepText(result: SweepResult): string {
   if (!result.summary.evidenceComplete) {
     lines.push(`EVIDENCE INCOMPLETE: unsettled at ${result.unsettledWidths.length} width(s), incomplete at ${result.incompleteWidths.length}; those widths are never counted as clean.`);
   }
-  if (result.findings.length === 0) lines.push(`No findings at any measured width (${result.summary.captures} captures). That covers these nine rules at the measured widths, not every width or state.`);
+  if (result.findings.length === 0 && result.summary.evidenceComplete) lines.push(`No findings at any measured width (${result.summary.captures} captures). That covers these nine rules at the measured widths, not every width or state.`);
+  else if (result.findings.length === 0) lines.push(`No findings in the measured nodes (${result.summary.captures} captures), but the evidence is incomplete, so this is not a clean result.`);
   // Grouped by element, in the order findings are ranked (errors first).
   const groups = new Map<string, SweepFinding[]>();
   for (const finding of result.findings) groups.set(finding.target.nodeId, [...(groups.get(finding.target.nodeId) ?? []), finding]);

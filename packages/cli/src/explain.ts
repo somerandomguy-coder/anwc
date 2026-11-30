@@ -101,6 +101,26 @@ const LAYER_WORDS: Record<ExplainSide['layer'], string> = {
   'top-layer': 'top layer'
 };
 
+/** Undoes CSS identifier escapes: `z-\[3\]` -> `z-[3]`, `md\:flex` -> `md:flex`, `\31 0` -> `10`. */
+function unescapeCssIdentifier(text: string): string {
+  return text.replace(/\\([0-9a-fA-F]{1,6}) ?|\\(.)/g,(_match, hex: string | undefined, char: string | undefined) => hex ? String.fromCodePoint(parseInt(hex, 16)) : char!);
+}
+
+/**
+ * Utility-class CSS (Tailwind and similar) is generated, so its rule has no line in any file on
+ * disk. When the winning rule's selector is exactly one class and the element carries that class,
+ * the place to change it is the element's class attribute: point at the element's JSX line,
+ * marked `estimated` (the class may be written on another line or built by a helper).
+ */
+export function utilityClassLocation(selector: string | null, classNames: string[], source: { file: string; line: number; column: number } | null): ExplainDeclaration['location'] {
+  if (!selector || !source) return null;
+  const match = /^\.((?:\\[0-9a-fA-F]{1,6} ?|\\.|[^\s.#:[\],>+~()\\])+)$/.exec(selector.trim());
+  if (!match) return null;
+  const name = unescapeCssIdentifier(match[1]!);
+  if (!classNames.includes(name)) return null;
+  return { file: source.file, line: source.line, column: source.column, status: 'estimated', method: `utility class "${name}" in the element's class attribute; the rule comes from a generated stylesheet` };
+}
+
 export function explainSentence(model: Omit<ExplainModel, 'sentence' | 'agreesWithHitTest'>): string {
   const shared = model.sharedContext.element.selector;
   const blocker = model.blocker.representative.selector;
@@ -230,7 +250,17 @@ async function explainOne(page: Page, resolver: CssSourceResolver, snapshot: Sna
   const declarations: ExplainDeclaration[] = [];
   for (const request of declarationRequests(runtimeModel, node.nodeId)) {
     const values = await runtimeCall<Record<string, string> | null>(page, 'computedValues', [request.nodeId, [request.property]]);
-    declarations.push(await resolver.resolve(request, values?.[request.property] ?? ''));
+    const declaration = await resolver.resolve(request, values?.[request.property] ?? '');
+    if (declaration.origin === 'author' && !declaration.location) {
+      const owner = snapshot.nodes.find((candidate) => candidate.nodeId === request.nodeId);
+      const classNames = await page.evaluate((id) => {
+        const explain = (window as Window & { __ANWC__?: { explain?: { elementForNodeId(id: string): Element | null } } }).__ANWC__?.explain;
+        const element = explain?.elementForNodeId(id);
+        return element ? [...element.classList] : [];
+      }, request.nodeId);
+      declaration.location = utilityClassLocation(declaration.selector, classNames, owner?.source ?? null);
+    }
+    declarations.push(declaration);
   }
   if (!agrees) {
     const pointerEvents = node.interaction.pointerEvents;

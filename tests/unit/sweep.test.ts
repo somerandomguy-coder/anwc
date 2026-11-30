@@ -12,7 +12,7 @@ function finding(code: string, nodeId: string, severity: Finding['severity'] = '
 }
 
 /** A synthetic page: each finding key is present on the given inclusive width intervals. */
-function fakePage(intervals: Record<string, Array<[number, number]>>, options: { unusable?: Set<number>; media?: Record<string, (width: number) => boolean> } = {}) {
+function fakePage(intervals: Record<string, Array<[number, number]>>, options: { unusable?: Set<number>; media?: Record<string, (width: number) => boolean>; incomplete?: { inspected: (width: number) => string[] } } = {}) {
   const measured: number[] = [];
   const measure = async (width: number): Promise<WidthObservation> => {
     measured.push(width);
@@ -21,6 +21,7 @@ function fakePage(intervals: Record<string, Array<[number, number]>>, options: {
       if (spans.some(([low, high]) => width >= low && width <= high)) findings.set(key, { finding: finding(key.split('|')[0]!, key.split(':')[1]!), node: undefined });
     }
     const media = new Map(Object.entries(options.media ?? {}).map(([query, matches]) => [query, matches(width)]));
+    if (options.incomplete) return { width, settled: !options.unusable?.has(width), complete: false, findings, media, inspected: new Set(options.incomplete.inspected(width)) };
     return { width, settled: !options.unusable?.has(width), complete: true, findings, media };
   };
   return { measure, measured };
@@ -75,6 +76,22 @@ describe('sweepWidths and buildSweepFindings', () => {
     const page = fakePage({ 'TEXT_CLIPPED|node:n2': [[500, 600]] }, { unusable: new Set([496]) });
     const [result] = buildSweepFindings(await sweepWidths(320, 800, 16, page.measure), []);
     expect(result!.ranges[0]!.start).toMatchObject({ width: 512, outside: 496, exact: false, breakpoint: null });
+    expect(result!.ranges[0]!.end).toMatchObject({ width: 600, outside: 601, exact: true });
+  });
+
+  test('an incomplete capture still proves its findings, and a measured node proves absence', async () => {
+    // A large page: every capture hits the node budget, but n2 is always among the measured nodes.
+    const page = fakePage({ 'TEXT_CLIPPED|node:n2': [[500, 600]] }, { incomplete: { inspected: () => ['n1', 'n2'] } });
+    const [result] = buildSweepFindings(await sweepWidths(320, 800, 16, page.measure), []);
+    expect(result!.ranges).toHaveLength(1);
+    expect(result!.ranges[0]).toMatchObject({ from: 500, to: 600, start: { outside: 499, exact: true }, end: { outside: 601, exact: true } });
+  });
+
+  test('an incomplete capture that did not measure the node never counts as clean', async () => {
+    // n2 fell outside the node budget at every width below 512, so its absence there is unknown.
+    const page = fakePage({ 'TEXT_CLIPPED|node:n2': [[500, 600]] }, { incomplete: { inspected: (width) => width < 512 ? ['n1'] : ['n1', 'n2'] } });
+    const [result] = buildSweepFindings(await sweepWidths(320, 800, 16, page.measure), []);
+    expect(result!.ranges[0]!.start).toMatchObject({ width: 512, outside: 496, exact: false });
     expect(result!.ranges[0]!.end).toMatchObject({ width: 600, outside: 601, exact: true });
   });
 

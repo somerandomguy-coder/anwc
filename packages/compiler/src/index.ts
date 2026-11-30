@@ -112,7 +112,9 @@ export function instrument(code: string, options: InstrumentOptions): Instrument
       const opening = asRecord(record.openingElement);
       const tag = opening ? openingName(opening) : null;
       const isSvg = tag === 'svg';
-      const isHostElement = tag !== null && /^[a-z]/.test(tag) && !insideSvg && !isSvg;
+      // The root <svg> is stamped (a hand-written chart is often the element covering a control);
+      // the shapes inside it are not, to keep the site table small.
+      const isHostElement = tag !== null && /^[a-z]/.test(tag) && !insideSvg;
       if (opening && tag && isHostElement) {
         const source = sourceRef(opening, file, tag);
         const start = numberField(asRecord(opening.name) ?? {}, 'end');
