@@ -9,7 +9,7 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 ## 2026-12-11 — T2 `anwc capacity` on T0 (branch `tools2/t2-capacity`)
 
 - **Built:** `anwc capacity` (Capacity 0.1, [PROTOCOL §17](PROTOCOL.md)), rebased onto `tools2/t0-intervention-engine`; trials use `TrialRunner` / `runTrial` from [PROTOCOL §15](PROTOCOL.md). Tools-lab keeps `?case=capacity` with `?len=` / `?items=` alongside the T1 `?case=blame` stub; `npm run demo:capacity`.
-- **Commands (worktree, PowerShell):** recorded at hand-back after rebase.
+- **Commands (worktree `.worktrees/tools2-t2`, PowerShell, tools-lab on 4178 from this worktree):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/capacity.test.ts tests/unit/doc-drift.test.ts tests/unit/intervene.test.ts` → exit 0 (16 tests); `npx playwright test tests/browser/capacity.spec.ts tests/browser/intervene.spec.ts --workers=1` → exit 0 (5 tests); `npm run demo:capacity` → exit 0.
 - **Not verified:** real-app run, full item-capacity oracle, `npm run test:integration`.
 
 ## 2026-12-11 — T0 intervention engine

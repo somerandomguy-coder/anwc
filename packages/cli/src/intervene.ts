@@ -71,10 +71,20 @@ export function observationsEqual(left: TrialObservation, right: TrialObservatio
   return measurementsEqual(left.nodes, right.nodes) && findingsEqual(left.findings, right.findings);
 }
 
+const waitFramesInPage = new Function('frameCount', `
+  return new Promise(function(resolve) {
+    var remaining = frameCount;
+    function tick() {
+      remaining -= 1;
+      if (remaining <= 0) resolve();
+      else requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  });
+`) as (frameCount: number) => Promise<void>;
+
 async function frames(page: Page, count: number): Promise<void> {
-  await page.evaluate(async (frameCount) => {
-    for (let index = 0; index < frameCount; index += 1) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  }, count);
+  await page.evaluate(waitFramesInPage, count);
 }
 
 async function cdpNodeId(session: CDPSession, nodeId: string): Promise<number | null> {
@@ -111,38 +121,52 @@ export type ReactWatch = { disturbed: () => Promise<boolean>; stop: () => Promis
 
 export type ReactWatchOptions = { rootSelector?: string; ignoreStyle?: boolean; ignoreChildList?: boolean };
 
-export async function startReactWatch(page: Page, options: ReactWatchOptions = {}): Promise<ReactWatch> {
-  const handle = await page.evaluateHandle(({ selector, ignoreStyle, ignoreChildList }) => {
-    const root = document.querySelector(selector) ?? document.body;
-    let disturbed = false;
-    const observer = new MutationObserver((records) => {
-      for (const record of records) {
-        if (!ignoreChildList && (record.type === 'childList' || record.type === 'characterData')) disturbed = true;
-        if (record.type === 'characterData' && ignoreChildList) disturbed = true;
-        if (record.type === 'attributes') {
-          const name = record.attributeName;
-          if (name === 'data-anwc-site' || name === 'data-anwc-key') continue;
-          if (ignoreStyle && name === 'style') continue;
-          disturbed = true;
-        }
+const startReactWatchInPage = new Function('opts', `
+  var selector = opts.selector;
+  var ignoreStyle = opts.ignoreStyle;
+  var ignoreChildList = opts.ignoreChildList;
+  var root = document.querySelector(selector) || document.body;
+  var slot = { disturbed: false, stop: function() {} };
+  var observer = new MutationObserver(function(records) {
+    for (var i = 0; i < records.length; i++) {
+      var record = records[i];
+      if (!ignoreChildList && (record.type === 'childList' || record.type === 'characterData')) slot.disturbed = true;
+      if (record.type === 'characterData' && ignoreChildList) slot.disturbed = true;
+      if (record.type === 'attributes') {
+        var name = record.attributeName;
+        if (name === 'data-anwc-site' || name === 'data-anwc-key') continue;
+        if (ignoreStyle && name === 'style') continue;
+        slot.disturbed = true;
       }
-    });
-    observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true });
-    return {
-      getDisturbed: () => disturbed,
-      stop: () => observer.disconnect()
-    };
-  }, {
+    }
+  });
+  observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true });
+  slot.stop = function() { observer.disconnect(); };
+  var id = '__anwc_react_watch_' + Math.random().toString(36).slice(2);
+  window[id] = slot;
+  return id;
+`) as (opts: { selector: string; ignoreStyle: boolean; ignoreChildList: boolean }) => string;
+
+const reactWatchDisturbedInPage = new Function('id', `
+  var entry = window[id];
+  return entry ? Boolean(entry.disturbed) : false;
+`) as (id: string) => boolean;
+
+const stopReactWatchInPage = new Function('id', `
+  var entry = window[id];
+  if (entry && entry.stop) entry.stop();
+  delete window[id];
+`) as (id: string) => void;
+
+export async function startReactWatch(page: Page, options: ReactWatchOptions = {}): Promise<ReactWatch> {
+  const watchId = await page.evaluate(startReactWatchInPage, {
     selector: options.rootSelector ?? 'body',
     ignoreStyle: options.ignoreStyle ?? true,
     ignoreChildList: options.ignoreChildList ?? false
   });
   return {
-    disturbed: async () => await handle.evaluate((state) => state.getDisturbed()),
-    stop: async () => {
-      await handle.evaluate((state) => state.stop());
-      await handle.dispose();
-    }
+    disturbed: async () => await page.evaluate(reactWatchDisturbedInPage, watchId),
+    stop: async () => { await page.evaluate(stopReactWatchInPage, watchId); }
   };
 }
 

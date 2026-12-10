@@ -14,7 +14,9 @@ import {
   type ExplainElement,
   type Finding,
   type InspectOptions,
-  type Measurement
+  type Measurement,
+  type RawCapture,
+  type Snapshot
 } from '@anwc/protocol';
 import type { Intervention } from '@anwc/protocol/intervene';
 import {
@@ -198,6 +200,20 @@ export function scopeNodeIds(slotNodeId: string, nodes: Measurement[]): Set<stri
   return scope;
 }
 
+/** Ancestors for clipping context plus descendants so remeasure sees findings on child nodes. */
+export function trialScopeNodeIds(slotNodeId: string, nodes: Measurement[]): Set<string> {
+  const scope = scopeNodeIds(slotNodeId, nodes);
+  const stack = [slotNodeId];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    scope.add(id);
+    for (const node of nodes) {
+      if (node.parentNodeId === id) stack.push(node.nodeId);
+    }
+  }
+  return scope;
+}
+
 /** Findings on the slot, its descendants, or clipping of those nodes (not ancestor overflow from siblings). */
 export function firstScopedFinding(findings: Finding[], slotNodeId: string, nodes: Measurement[]): Finding | null {
   const descendants = new Set<string>();
@@ -222,6 +238,14 @@ export function firstScopedFinding(findings: Finding[], slotNodeId: string, node
 
 type CaptureEvidence = { settled: boolean; complete: boolean };
 
+function rawCaptureFromSnapshot(snapshot: Snapshot): RawCapture {
+  const { findings: _findings, timingsMs, ...capture } = snapshot;
+  return rawCaptureSchema.parse({
+    ...capture,
+    timingsMs: { capture: timingsMs.capture, serialize: timingsMs.serialize }
+  });
+}
+
 type TrialOutcome = { trial: CapacityTrial; findings: Finding[] };
 
 export function capacityTrialFromRun(
@@ -233,7 +257,8 @@ export function capacityTrialFromRun(
     intervention: label,
     restored: run.restoreVerified === true,
     disturbed: run.disturbed,
-    evidenceComplete: captureEvidence.settled && captureEvidence.complete && run.status === 'measured' && run.after !== null
+    evidenceComplete: captureEvidence.settled && captureEvidence.complete && run.after !== null
+      && run.status !== 'apply-failed' && run.status !== 'unknown'
   };
 }
 
@@ -270,7 +295,7 @@ async function measureTextCapacity(
   useWord: string | null,
   runBroken: { value: boolean }
 ): Promise<CapacityWidthResult> {
-  const scope = scopeNodeIds(slot.element.nodeId, nodes);
+  const scope = trialScopeNodeIds(slot.element.nodeId, nodes);
   const node = nodes.find((entry) => entry.nodeId === slot.element.nodeId);
   const now = node?.label.length ?? repeatWordsToLength(slot.words, 1).length;
   const label: CapacityTrial['intervention'] = useWord ? 'text-set-word' : 'text-set';
@@ -335,7 +360,7 @@ async function measureItemCapacity(
   width: number,
   runBroken: { value: boolean }
 ): Promise<CapacityWidthResult> {
-  const scope = scopeNodeIds(slot.element.nodeId, nodes);
+  const scope = trialScopeNodeIds(slot.element.nodeId, nodes);
   const now = slot.instanceNodeIds.length;
   const baseline = await runCapacityTrial(runner, scope, 'clone-instances', captureEvidence, {
     kind: 'clone-instances',
@@ -409,7 +434,7 @@ export async function capacityUrl(options: CapacityCommandOptions): Promise<Capa
           const widthStarted = performance.now();
           await opened.page.setViewportSize({ width, height: options.height });
           const snapshot = await snapshotPage(opened, options.inspect);
-          const baseline = rawCaptureSchema.parse(snapshot);
+          const baseline = rawCaptureFromSnapshot(snapshot);
           const runner = new TrialRunner(opened.page, baseline, session);
           const captureEvidence = { settled: snapshot.readiness.settled, complete: snapshot.coverage.complete };
           if (slot.kind === 'text') {
@@ -430,7 +455,7 @@ export async function capacityUrl(options: CapacityCommandOptions): Promise<Capa
         for (const width of options.widths) {
           await opened.page.setViewportSize({ width, height: options.height });
           const snapshot = await snapshotPage(opened, options.inspect);
-          const baseline = rawCaptureSchema.parse(snapshot);
+          const baseline = rawCaptureFromSnapshot(snapshot);
           const runner = new TrialRunner(opened.page, baseline, session);
           const captureEvidence = { settled: snapshot.readiness.settled, complete: snapshot.coverage.complete };
           const letters = 'a';
