@@ -4,9 +4,10 @@ import { expect, test } from '@playwright/test';
 import { inspect } from '../../packages/cli/src/index.js';
 import { formatSweepText, parseSweepArguments, sweepExitCode, sweepUrl } from '../../packages/cli/src/sweep.js';
 import { inspectOptionsSchema, sweepResultSchema } from '../../packages/protocol/src/index.js';
+import { labOrigin } from './ports.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const url = 'http://127.0.0.1:4178/?case=band-clip';
+const url = `${labOrigin()}/?case=band-clip`;
 
 /** Independent of the sweep: a fresh browser context and navigation at exactly this width. */
 async function freshCodes(width: number, key: string): Promise<Set<string>> {

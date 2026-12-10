@@ -5,6 +5,7 @@ import { createServer as createHttpServer, type Server } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { startStudioServer, type StudioServerHandle } from '../../packages/cli/src/studio.js';
+import { ANWC_PORTS, dashboardOrigin, demoShopOrigin } from './ports.ts';
 
 // P10: the studio checks the target before loading the live iframe.
 //
@@ -16,9 +17,9 @@ import { startStudioServer, type StudioServerHandle } from '../../packages/cli/s
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const studioIndex = fileURLToPath(new URL('../../packages/cli/dist/studio/index.html', import.meta.url));
-const SHOP_ORIGIN = 'http://127.0.0.1:4175';
-const SHOP_START_COMMAND = 'npm run dev -- --host 127.0.0.1 --port 4175 --strictPort';
-const DASHBOARD_ORIGIN = 'http://127.0.0.1:4177';
+const SHOP_ORIGIN = demoShopOrigin();
+const SHOP_START_COMMAND = `npm run dev -- --host 127.0.0.1 --port ${ANWC_PORTS.demoShop} --strictPort`;
+const DASHBOARD_ORIGIN = dashboardOrigin();
 
 /** A loopback port that nothing listens on: bind an ephemeral port, then release it. */
 async function closedPort(): Promise<number> {

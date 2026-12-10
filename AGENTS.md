@@ -54,12 +54,14 @@ Every `--format json` result (and all `check` output) is one `Envelope 0.1` on s
 
 | App | Port | Where it is set |
 | --- | --- | --- |
-| Demo shop (`examples/shop`) | 4175 | README, TESTING, `.claude/launch.json`, studio presets (`packages/studio/src/data/targets.ts`, `packages/cli/src/studio-presets.ts`) |
-| Landing/pricing (`examples/landing`) | 4176 | TESTING, `.claude/launch.json`, studio presets, `playwright.config.ts` |
-| Dashboard (`examples/dashboard`) | 4177 | TESTING, `.claude/launch.json`, studio presets, `playwright.config.ts` |
-| Tools lab (`examples/tools-lab`) | 4178 | TESTING, `.claude/launch.json`, `playwright.config.ts` (the demo script starts its own server) |
+| Demo shop (`examples/shop`) | 4175 | README, TESTING, `.claude/launch.json`, studio presets (`packages/studio/src/data/targets.ts`, `packages/cli/src/studio-presets.ts`); override `ANWC_DEMO_SHOP_PORT` in browser tests |
+| Landing/pricing (`examples/landing`) | 4176 | defaults below; `ANWC_LANDING_PORT` |
+| Dashboard (`examples/dashboard`) | 4177 | defaults below; `ANWC_DASHBOARD_PORT` |
+| Tools lab (`examples/tools-lab`) | 4178 | defaults below; `ANWC_LAB_PORT` |
 | Studio (`anwc studio`) | 4180 | default in `packages/cli/src/studio.ts`, `.claude/launch.json` |
-| Shop under Playwright | 4173 | `playwright.config.ts` only; nothing else should point at 4173 (see [the preset port lesson](docs/solutions/studio-preset-port-mismatch.md)). |
+| Shop under Playwright | 4173 | `ANWC_SHOP_PORT` (default 4173); `playwright.config.ts` and `tests/browser/ports.ts` (see [the preset port lesson](docs/solutions/studio-preset-port-mismatch.md)). |
+
+**Git worktrees:** give each worktree distinct ports so Playwright does not attach to another branch's dev server, e.g. worktree index `n` → `ANWC_LAB_PORT=$((4178 + n*10))` and the same pattern for shop, landing and dashboard. Browser specs build URLs from `tests/browser/ports.ts`; demo scripts use `scripts/anwc-ports.mjs`.
 
 ## Windows notes
 
@@ -68,7 +70,7 @@ Every `--format json` result (and all `check` output) is one `Envelope 0.1` on s
 
 ## Git worktrees
 
-When you work in a git worktree (the normal case when several cards run in parallel), run `npm install` **inside the worktree** before building or testing. A new worktree has no `node_modules` of its own. If it sits inside the main checkout (for example under `.claude/worktrees/`), Node module resolution walks up to the main checkout's `node_modules`, whose `@anwc/*` workspace links point at the main checkout's packages, so your tests can import the main checkout's code instead of your edits. Then run `npm run build`.
+When you work in a git worktree (the normal case when several cards run in parallel), run `npm install` **inside the worktree** before building or testing. Export distinct `ANWC_*_PORT` values before `npm run test:browser` (see Ports above). A new worktree has no `node_modules` of its own. If it sits inside the main checkout (for example under `.claude/worktrees/`), Node module resolution walks up to the main checkout's `node_modules`, whose `@anwc/*` workspace links point at the main checkout's packages, so your tests can import the main checkout's code instead of your edits. Then run `npm run build`.
 
 ## Definition of done
 

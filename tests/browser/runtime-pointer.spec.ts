@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { diagnose } from '../../packages/diagnostics/src/index.js';
 import { parseRawCapture, parseSnapshot } from '../../packages/protocol/src/index.js';
+import { dashboardOrigin } from './ports.ts';
 
 test('uses browser hit testing for full and partial blockers without claiming paint visibility', async ({ page }) => {
   await page.goto('/');
@@ -144,7 +145,7 @@ test('a wrapped inline link is sampled on its own line fragments, within the cap
 
 test('dashboard outside-save reports no pointer finding on its wrapped navigation links at 390x844', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('http://127.0.0.1:4177/?case=outside-save&variant=broken');
+  await page.goto(`${dashboardOrigin()}/?case=outside-save&variant=broken`);
   await page.waitForFunction(() => Boolean(window.__ANWC__));
   const capture = await page.evaluate(() => window.__ANWC__!.capture());
   const links = capture.nodes.filter((node) => node.tag === 'a');

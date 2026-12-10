@@ -3,9 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { explainExitCode, explainUrl, formatExplainText, parseExplainArguments } from '../../packages/cli/src/explain.js';
 import { explainResultSchema } from '../../packages/protocol/src/index.js';
+import { labOrigin, shopOrigin } from './ports.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const lab = 'http://127.0.0.1:4178';
+const lab = labOrigin();
 
 function lineOf(file: string, pattern: RegExp, after?: RegExp): number {
   const lines = readFileSync(`${root}${file}`, 'utf8').split(/\r?\n/);
@@ -80,7 +81,7 @@ test.describe('anwc explain', () => {
 
   test('shop cookie notice: a positioned z-index:auto ancestor does not trap the button', async () => {
     test.setTimeout(60_000);
-    const result = await explainUrl(parseExplainArguments(['explain', 'http://127.0.0.1:4173/lab?case=blocked-checkout', '--viewport', '390x844']));
+    const result = await explainUrl(parseExplainArguments(['explain', `${shopOrigin()}/lab?case=blocked-checkout`, '--viewport', '390x844']));
     const [explanation] = result.explanations;
     expect(explanation!.status).toBe('explained');
     expect(explanation!.model).toMatchObject({ decidedBy: 'paint-layer', target: { trapped: false, layer: 'z-auto-or-zero' }, blocker: { layer: 'positive-z', zIndex: 2 } });

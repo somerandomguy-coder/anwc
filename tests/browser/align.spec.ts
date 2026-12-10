@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { alignExitCode, alignUrl, formatAlignText, parseAlignArguments } from '../../packages/cli/src/align.js';
 import { alignResultSchema } from '../../packages/protocol/src/index.js';
+import { labOrigin } from './ports.ts';
 
-const lab = 'http://127.0.0.1:4178/?case=near-miss';
+const lab = `${labOrigin()}/?case=near-miss`;
 
 test.describe('anwc align', () => {
   test.describe.configure({ mode: 'serial' });
