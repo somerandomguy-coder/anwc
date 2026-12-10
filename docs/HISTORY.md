@@ -6,6 +6,12 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-12-11 — T0 intervention engine
+
+- **Branch:** `tools2/t0-intervention-engine` (worktree `.worktrees/tools2-t0`). Own: `remeasure`, `intervene` protocol/CLI helpers, unit and browser tests; [PROTOCOL §15](PROTOCOL.md) Trial 0.1.
+- **Commands (Windows 11, PowerShell, worktree, Node from repo):** `npm install` → exit 0; `npm run build` → exit 0; `npm run typecheck` → exit 0; `npx vitest run tests/unit/intervene.test.ts tests/unit/intervene.property.test.ts` → exit 0 (5 tests); `npx playwright test tests/browser/intervene.spec.ts --workers=1` → exit 0 (3 tests) with the shop dev server on 4173 from this worktree (reused; other webServer ports may still be occupied).
+- **Not verified:** 15 ms remeasure budget on tools-lab (50 nodes); `declaration-off` / `class-off` / `clone-instances` browser oracles; `npm run test:integration`; paired-agent cost claims.
+
 ## 2026-12-11 — Tools round 2 planned: experiments on the page
 
 - **Plan:** [TOOLS_ROUND_2](TOOLS_ROUND_2.md). Theme: ANWC changes one thing on the page, re-measures with the same rules, restores, and reports the difference. Cards: T0 intervention engine, T1 `blame` (which declarations or classes cause a finding), T2 `capacity` (characters and list items a slot holds per width), T3 `try` (an edit's resolved and introduced findings by width range, before the edit), T4 `sweep --axis scroll|text-scale`, T5 demo and docs, T6 learned layout contracts (`contract learn|check`). Nothing is built.

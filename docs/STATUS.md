@@ -1,6 +1,8 @@
 # ANWC status
 
-Updated 2026-12-01. Version `0.1.0-alpha.0`, not published to npm. This page says what works now; dated evidence is in [HISTORY](HISTORY.md), and the full status log up to 2026-11-26 is archived in [archive/STATUS_THROUGH_2026-11-26](archive/STATUS_THROUGH_2026-11-26.md).
+Updated 2026-12-11. Version `0.1.0-alpha.0`, not published to npm. This page says what works now; dated evidence is in [HISTORY](HISTORY.md), and the full status log up to 2026-11-26 is archived in [archive/STATUS_THROUGH_2026-11-26](archive/STATUS_THROUGH_2026-11-26.md).
+
+**2026-12-11 (T0).** The intervention engine exists for library use only: `remeasure` reuses the capture `measure` path on a node plus clip and stacking ancestors; `runTrial` applies `declaration-off`, `class-off`, `style-set`, `text-set` or `clone-instances`, proves restore against before measurements and scoped findings, and marks React clobbering (`disturbed`) and broken restore chains (`unknown`). Contract: Trial 0.1 ([PROTOCOL §15](PROTOCOL.md)); schema in `@anwc/protocol/intervene`. Evidence: `tests/unit/intervene.test.ts` (4), `tests/unit/intervene.property.test.ts` (1), `tests/browser/intervene.spec.ts` (3). No CLI command yet.
 
 ## What works
 
