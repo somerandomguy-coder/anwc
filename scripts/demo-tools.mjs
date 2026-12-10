@@ -14,7 +14,7 @@ import { createServer } from 'vite';
 const root = resolve(import.meta.dirname, '..');
 const app = join(root, 'examples', 'tools-lab');
 const step = process.argv.includes('--step');
-const which = process.argv.slice(2).find((arg) => ['explain', 'sweep', 'align', 'blame', 'capacity', 'try', 'all'].includes(arg)) ?? 'all';
+const which = process.argv.slice(2).find((arg) => ['explain', 'sweep', 'align', 'blame', 'capacity', 'try', 'contract', 'all'].includes(arg)) ?? 'all';
 
 function anwc(...args) {
   return new Promise((resolveRun, reject) => {
@@ -124,8 +124,21 @@ try {
     expect(healthy390?.status !== 'known' || !healthy390.alreadyOver, 'capacity: the healthy control should not already be over its limit at 390 px');
   }
 
+  if (which === 'contract' || which === 'all') {
+    await heading('6. contract: learn layout relations, then catch the band defect');
+    const url = `${base}/?case=band-clip&variant=healthy`;
+    const contractPath = join(root, 'artifacts', 'demo', 'tools-lab-band-clip.contract');
+    const learned = await json('contract', 'learn', url, '--output', contractPath, '--from', '480', '--to', '1100', '--step', '32');
+    expect(learned.summary.relations > 0, 'contract learn: expected relations on the healthy band');
+    const clean = await json('contract', 'check', url, contractPath, '--from', '480', '--to', '1100', '--step', '32');
+    expect(clean.summary.broken === 0, `contract check healthy: ${clean.summary.broken} broken`);
+    const regressed = await json('contract', 'check', `${base}/?case=band-clip`, contractPath, '--from', '480', '--to', '1100', '--step', '32');
+    expect(regressed.summary.broken >= 1, 'contract check broken: expected at least one broken relation');
+    console.log(`Learned ${learned.summary.relations} relations; broken build broke ${regressed.summary.broken}.`);
+  }
+
   if (which === 'try' || which === 'all') {
-    await heading('6. try: what would each fix do across widths?');
+    await heading('7. try: what would each fix do across widths?');
     const url = `${base}/?case=band-clip`;
     const nowrap = await json('try', url, '--edit', 'css:"examples/tools-lab/src/styles.css:28 white-space: normal"', '--from', '480', '--to', '1100');
     const overflow = await json('try', url, '--edit', 'css:"examples/tools-lab/src/styles.css:27 overflow: visible"', '--from', '480', '--to', '1100');

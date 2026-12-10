@@ -26,6 +26,7 @@
     "demo:blame": "node scripts/demo-tools.mjs blame",
     "demo:capacity": "node scripts/demo-tools.mjs capacity",
     "demo:try": "node scripts/demo-tools.mjs try",
+    "demo:contract": "node scripts/demo-tools.mjs contract",
     "bench": "tsx packages/benchmark/src/main.ts",
     "pack:packages": "node scripts/pack.js"
   },

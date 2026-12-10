@@ -8,3 +8,5 @@ export * from './align.js';
 export * from './blame.js';
 export * from './capacity.js';
 export * from './try.js';
+export * from './contract.js';
+export * from './contract-text.js';

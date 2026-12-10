@@ -40,6 +40,7 @@ import { alignExitCode, alignUrl, formatAlignText, parseAlignArguments } from '.
 import { blameExitCode, blameUrl, formatBlameText, parseBlameArguments } from './blame.js';
 import { capacityExitCode, capacityUrl, formatCapacityText, parseCapacityArguments } from './capacity.js';
 import { formatTryText, parseTryArguments, tryExitCode, tryUrl } from './try.js';
+import { contractCheckUrl, contractExitCode, contractLearnUrl, formatContractCheckText, formatContractLearnText, parseContractCheckArguments, parseContractLearnArguments } from './contract.js';
 
 export type CliIo = { stdout(message: string): void; stderr(message: string): void };
 
@@ -761,6 +762,33 @@ export async function run(arguments_: string[], io: CliIo = { stdout: (message) 
       return tryExitCode(result);
     }
 
+    if (command === 'contract') {
+      const sub = arguments_[1];
+      if (sub === 'learn') {
+        const learnOptions = parseContractLearnArguments(arguments_);
+        const result = await contractLearnUrl(learnOptions);
+        const { format, output } = learnOptions.inspect;
+        const text = format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : `${formatContractLearnText(result)}\n`;
+        if (output) await writeOutput(output, text);
+        else if (format === 'json') printEnvelope(successEnvelope('contract', result), 2);
+        else io.stdout(text);
+        return contractExitCode(result);
+      }
+      if (sub === 'check') {
+        const checkOptions = parseContractCheckArguments(arguments_);
+        const result = await contractCheckUrl(checkOptions);
+        const { format, output } = checkOptions.inspect;
+        const text = format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : `${formatContractCheckText(result)}\n`;
+        if (output) await writeOutput(output, text);
+        else if (format === 'json') printEnvelope(successEnvelope('contract', result), 2);
+        else io.stdout(text);
+        return contractExitCode(result);
+      }
+      throw new CliError('INVALID_USAGE', 'Usage: anwc contract learn|check ...', 'USAGE', {
+        hint: "Run 'anwc contract learn URL --output layout.contract' or 'anwc contract check URL layout.contract'."
+      });
+    }
+
     const request = parseInspectArguments(arguments_);
     const inspectOptions = request.options;
     if (request.batch) {
@@ -811,3 +839,4 @@ export * from './explain.js';
 export * from './sweep.js';
 export * from './align.js';
 export * from './blame.js';
+export * from './contract.js';

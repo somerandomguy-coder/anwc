@@ -338,6 +338,7 @@ Empty optional fields are omitted, never `null`. `data` is always present when `
 | `align --format json` | Align 0.1 (§14) |
 | `blame --format json` | Blame 0.1 (§16) |
 | `capacity --format json` | Capacity 0.1 (§17) |
+| `contract learn|check --format json` | LayoutContract 0.1 learn/check (§19) |
 
 **Findings and verdicts are data.** A capture with findings, a `check` with failed checkpoints, a `diff` that is not `verified-repair` and an unhealthy `doctor` are all `ok:true`; only the exit code reports the gate (§5 and below).
 
@@ -362,7 +363,7 @@ An unsettled or incomplete Snapshot is **not** `NOT_SETTLED`: it is `ok:true` da
 
 ### Retry safety
 
-`retry:"safe"` appears only where re-running cannot duplicate an effect: every `INVALID_USAGE` (nothing ran), and every error from `inspect`, `report`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`, `blame`, `capacity` and `try` (read-only for the app; `--output` rewrites the same path; `explain` and `blame` override styles only inside their throwaway browser context; `sweep` and `try` resize or edit only inside their own browser context; `capacity` edits text or clones siblings only inside its own throwaway browser context). `check` replays declared clicks and fills against a live app, so its non-usage errors are `retry:"unknown"`. Nothing is `unsafe` today. `retry` answers "is it safe to re-run?"; `recovery.retryable` answers "may an unchanged re-run succeed?".
+`retry:"safe"` appears only where re-running cannot duplicate an effect: every `INVALID_USAGE` (nothing ran), and every error from `inspect`, `report`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`, `blame`, `capacity`, `try` and `contract` (read-only for the app; `--output` rewrites the same path; `explain` and `blame` override styles only inside their throwaway browser context; `sweep`, `try` and `contract` resize or edit only inside their own browser context; `capacity` edits text or clones siblings only inside its own throwaway browser context). `check` replays declared clicks and fills against a live app, so its non-usage errors are `retry:"unknown"`. Nothing is `unsafe` today. `retry` answers "is it safe to re-run?"; `recovery.retryable` answers "may an unchanged re-run succeed?".
 
 ### Exit codes
 
@@ -371,9 +372,9 @@ An unsettled or incomplete Snapshot is **not** `NOT_SETTLED`: it is `ok:true` da
 | 0 | `ok:true`, no gate failed |
 | 1 | `ok:false` with a code other than `INVALID_USAGE`; or `ok:true` with a failed gate: `inspect --fail-on` or `sweep --fail-on` threshold met, `check` `passedAll:false` (with `--baseline`: `baseline.repairVerified:false`), `diff` verdict other than `verified-repair`, `doctor` `ok:false` |
 | 2 | `ok:false`, `INVALID_USAGE` (envelope still printed in JSON mode) |
-| 3 | `inspect`, `explain`, `sweep`, `align`, `blame`, `capacity`, `try`: `ok:true`, but coverage incomplete or readiness unsettled (for `sweep` and `try`: at any measured width; for `try` also when restore is not proven; for `blame`: a trial did not restore or evidence is incomplete; for `capacity`: baseline capture unsettled/incomplete or a trial could not restore); takes precedence over `--fail-on` |
+| 3 | `inspect`, `explain`, `sweep`, `align`, `blame`, `capacity`, `try`, `contract`: `ok:true`, but coverage incomplete or readiness unsettled (for `sweep`, `try` and `contract`: at any measured width; for `try` also when restore is not proven; for `blame`: a trial did not restore or evidence is incomplete; for `capacity`: baseline capture unsettled/incomplete or a trial could not restore); takes precedence over `--fail-on` |
 
-`explain`, `align`, `blame`, `capacity` and `try` have no finding gate: an unexplained finding, a near-miss, an inconclusive ablation, an unknown capacity width, or unsettled try evidence is data and never exits 1 by itself.
+`explain`, `align`, `blame`, `capacity`, `try` and `contract` have no finding gate: an unexplained finding, a near-miss, an inconclusive ablation, an unknown capacity width, or unsettled try evidence is data and never exits 1 by itself.
 
 Exit 3 is kept from Phase 3 so CI cannot read unsettled evidence as a clean pass. `--fail-on` keeps working: it changes only the exit code, never `ok`.
 
@@ -687,3 +688,28 @@ type TryResult = {
 ```
 
 Not a repair verdict; only `check --baseline` can grade a real edit. Predictions are in-page only (PostCSS, Tailwind JIT, HMR can differ). Exit 0 when evidence is complete and restore is proven, else 3.
+
+## 19. Learned layout contracts: LayoutContract 0.1
+
+`anwc contract learn URL [--from 320] [--to 1440] [--step 16] [--height 900] --output layout.contract` sweeps a healthy build, infers geometric relations that hold at every measured width and state, and writes a reviewable text contract. `anwc contract check URL layout.contract` re-sweeps a later build and reports broken relations with width ranges (bisection reuse in `packages/cli/src/sweep-range.ts`). Executable schemas: `packages/protocol/src/contract.ts` and text helpers in `packages/protocol/src/contract-text.ts`. Command: `packages/cli/src/contract.ts`.
+
+- **Relations (stamped elements only).** `stays-in-viewport`, `stays-reachable`, `inside`, `no-overlap`, `equal-width`, `equal-gap`, `left-aligned`, `same-row` (the last two only over whole ranges between breakpoints).
+- **Matching.** Author key first, then source site; unmatched contract elements are reported as `unmatched`, never as broken.
+- **Output.** Plain text, one relation per line; broken lines name the relation, elements, slack or spread, and `from–to` px where it fails.
+- **Not a verdict.** Broken relations are data; exit 0 when evidence is complete, else 3. Optional `--fail-on` is reserved for a later card.
+
+```ts
+type ContractLearnResult = {
+  schemaVersion: '0.1'; kind: 'contract-learn'; url: string; contract: LayoutContract;
+  summary: { relations: number; states: number; measuredWidths: number; evidenceComplete: boolean };
+  limitations: string[]; timingsMs: { total: number; perCaptureMean: number };
+};
+
+type ContractCheckResult = {
+  schemaVersion: '0.1'; kind: 'contract-check'; url: string; contractFile: string; contract: LayoutContract;
+  broken: Array<{ kind: string; line: LayoutContractLine; ranges: WidthRange[]; message: string; state: string }>;
+  unmatched: Array<{ ref: ContractElementRef; reason: string }>;
+  summary: { relations: number; broken: number; unmatched: number; evidenceComplete: boolean };
+  limitations: string[]; timingsMs: { total: number; perCaptureMean: number };
+};
+```
