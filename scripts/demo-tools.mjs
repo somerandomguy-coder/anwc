@@ -14,7 +14,7 @@ import { createServer } from 'vite';
 const root = resolve(import.meta.dirname, '..');
 const app = join(root, 'examples', 'tools-lab');
 const step = process.argv.includes('--step');
-const which = process.argv.slice(2).find((arg) => ['explain', 'sweep', 'align', 'all'].includes(arg)) ?? 'all';
+const which = process.argv.slice(2).find((arg) => ['explain', 'sweep', 'align', 'blame', 'all'].includes(arg)) ?? 'all';
 
 function anwc(...args) {
   return new Promise((resolveRun, reject) => {
@@ -80,6 +80,19 @@ try {
     const healthy = await json('sweep', `${url}&variant=healthy`, '--from', '480', '--to', '1100');
     console.log(`\nHealthy control: ${healthy.summary.findings} findings across ${healthy.summary.captures} widths.`);
     expect(healthy.summary.findings === 0, 'sweep: the healthy control has findings');
+  }
+
+  if (which === 'blame' || which === 'all') {
+    await heading('4. blame: which CSS lines cause the clip?');
+    const url = `${base}/?case=blame`;
+    const shown = await anwc('blame', url, '--viewport', '240x700', '--key', 'pro-annual');
+    console.log(shown.stdout);
+    const broken = await json('blame', url, '--viewport', '240x700', '--key', 'pro-annual');
+    const report = broken.reports.find((entry) => entry.code === 'CLIPPED_BY_ANCESTOR');
+    expect(report?.decisive.length >= 2, 'blame: expected at least two decisive causes (nowrap + overflow)');
+    expect(report?.contributing.length >= 1, 'blame: expected a contributing padding declaration');
+    const healthy = await json('blame', `${url}&variant=healthy`, '--viewport', '240x700');
+    expect(healthy.summary.findings === 0, 'blame: the healthy control should have no actionable findings');
   }
 
   if (which === 'align' || which === 'all') {

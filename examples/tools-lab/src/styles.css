@@ -40,4 +40,9 @@ button { padding: 10px 14px; border: 0; border-radius: 8px; background: #23395d;
 .near .features li:last-child { margin-left: -4px; }
 .near .hero-title { position: relative; left: 3px; }
 
+/* blame: nowrap utility plus overflow hidden; padding contributes. Healthy drops nowrap-util only. */
+.blame-card { max-width: 220px; padding: 18px; border-radius: 14px; background: #fff; }
+.blame-card.blame-broken { overflow: hidden; padding: 26px; }
+.nowrap-util { white-space: nowrap; }
+
 #status { margin-top: 24px; font-weight: 700; }

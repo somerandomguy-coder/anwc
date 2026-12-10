@@ -304,7 +304,7 @@ type Envelope<T> =
   | { version: '0.1'; ok: true; command: Command; data: T }
   | { version: '0.1'; ok: false; command: Command; error: EnvelopeError };
 
-type Command = 'inspect' | 'check' | 'diff' | 'report' | 'doctor' | 'studio' | 'explain' | 'sweep' | 'align' | 'unknown'; // 'unknown': first argument is not a command
+type Command = 'inspect' | 'check' | 'diff' | 'report' | 'doctor' | 'studio' | 'explain' | 'sweep' | 'align' | 'blame' | 'unknown'; // 'unknown': first argument is not a command
 
 type EnvelopeError = {
   code: ErrorCode;
@@ -335,6 +335,7 @@ Empty optional fields are omitted, never `null`. `data` is always present when `
 | `explain --format json` | Explain 0.1 (§12) |
 | `sweep --format json` | Sweep 0.1 (§13) |
 | `align --format json` | Align 0.1 (§14) |
+| `blame --format json` | Blame 0.1 (§15) |
 
 **Findings and verdicts are data.** A capture with findings, a `check` with failed checkpoints, a `diff` that is not `verified-repair` and an unhealthy `doctor` are all `ok:true`; only the exit code reports the gate (§5 and below).
 
@@ -359,7 +360,7 @@ An unsettled or incomplete Snapshot is **not** `NOT_SETTLED`: it is `ok:true` da
 
 ### Retry safety
 
-`retry:"safe"` appears only where re-running cannot duplicate an effect: every `INVALID_USAGE` (nothing ran), and every error from `inspect`, `report`, `diff`, `doctor`, `studio`, `explain`, `sweep` and `align` (read-only for the app; `--output` rewrites the same path; `explain` overrides styles and `sweep` resizes only inside their own throwaway browser context). `check` replays declared clicks and fills against a live app, so its non-usage errors are `retry:"unknown"`. Nothing is `unsafe` today. `retry` answers "is it safe to re-run?"; `recovery.retryable` answers "may an unchanged re-run succeed?".
+`retry:"safe"` appears only where re-running cannot duplicate an effect: every `INVALID_USAGE` (nothing ran), and every error from `inspect`, `report`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align` and `blame` (read-only for the app; `--output` rewrites the same path; `explain` and `blame` override styles only inside their throwaway browser context; `sweep` resizes only inside its context). `check` replays declared clicks and fills against a live app, so its non-usage errors are `retry:"unknown"`. Nothing is `unsafe` today. `retry` answers "is it safe to re-run?"; `recovery.retryable` answers "may an unchanged re-run succeed?".
 
 ### Exit codes
 
@@ -368,9 +369,9 @@ An unsettled or incomplete Snapshot is **not** `NOT_SETTLED`: it is `ok:true` da
 | 0 | `ok:true`, no gate failed |
 | 1 | `ok:false` with a code other than `INVALID_USAGE`; or `ok:true` with a failed gate: `inspect --fail-on` or `sweep --fail-on` threshold met, `check` `passedAll:false` (with `--baseline`: `baseline.repairVerified:false`), `diff` verdict other than `verified-repair`, `doctor` `ok:false` |
 | 2 | `ok:false`, `INVALID_USAGE` (envelope still printed in JSON mode) |
-| 3 | `inspect`, `explain`, `sweep`, `align`: `ok:true`, but coverage incomplete or readiness unsettled (for `sweep`: at any measured width); takes precedence over `--fail-on` |
+| 3 | `inspect`, `explain`, `sweep`, `align`, `blame`: `ok:true`, but coverage incomplete or readiness unsettled (for `sweep`: at any measured width; for `blame`: a trial did not restore or evidence is incomplete); takes precedence over `--fail-on` |
 
-`explain` and `align` have no gate: an unexplained finding or a near-miss is data and never exits 1.
+`explain`, `align` and `blame` have no gate: an unexplained finding, a near-miss or an inconclusive ablation is data and never exits 1.
 
 Exit 3 is kept from Phase 3 so CI cannot read unsettled evidence as a clean pass. `--fail-on` keeps working: it changes only the exit code, never `ok`.
 
@@ -620,3 +621,27 @@ type Trial = {
   limitations: string[];
 };
 ```
+
+## 16. Cause by ablation: Blame 0.1
+
+`anwc blame URL [--finding ID | --key KEY] [--viewport WxH] [--pairs] [--format text|json]` captures the page once, then for each actionable finding (default: every error and warning finding that is not acknowledged) runs [§15](#15-scoped-interventions-trial-01) trials: `declaration-off` or `class-off` for author rules, and `style-set` for inline author declarations. Each trial re-measures with the same diagnostic rules as `capture`, restores, and proves restore. Executable schema: `packages/protocol/src/blame.ts`. Command: `packages/cli/src/blame.ts`.
+
+- **Candidates.** Author declarations matched on the finding's node, ancestors up to the deciding box, flex or grid siblings, pointer blockers, and single-class utility rules mapped to the element's JSX line like explain.
+- **Verdicts.** `decisive` removes the finding; `contributing` and `protective` change its magnitude (clip px, overflow px, blocked samples, line budget); `no-effect` is counted only. Every decisive cause reports **collateral**: how many other elements moved more than 1 px and which other finding codes appeared or disappeared.
+- **Restore.** When restore does not return to the before capture, the trial is `restore-failed` and the rest of that finding's run is `unknown`. `--pairs` reserves a budget for pair trials when nothing single is decisive (not yet executed without T0 pairing).
+- **Not a repair.** Blame only removes existing lines; it never proves a real edit (only `check --baseline` does).
+
+```ts
+type BlameResult = {
+  schemaVersion: '0.1'; kind: 'blame'; url: string; viewport: { width; height };
+  captureId: string; captureScope: string | null; evidence: { settled: boolean; complete: boolean };
+  reports: Array<{
+    findingId: string; findingRef: string | null; code: string; target: Element; viewport; evidenceLine: string;
+    decisive: Cause[]; contributing: Cause[]; protective: Cause[]; noEffectCount: number; pairsAttempted: number; evidenceUnsettled: boolean;
+  }>;
+  summary: { findings: number; decisive: number; trials: number; unknownTrials: number };
+  limitations: string[]; timingsMs: { capture: number; blame: number; total: number };
+};
+```
+
+Exit 0 when evidence is complete and every trial restored cleanly, else 3. Blame is data: an unexplained decisive set never fails exit 1.
