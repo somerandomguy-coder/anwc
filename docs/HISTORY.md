@@ -8,8 +8,8 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 ## 2026-12-11 — T3 `anwc try` on T0 (worktree `tools2/t3-try`)
 
-- **Built:** Try 0.1 ([PROTOCOL §18](PROTOCOL.md)) rebased onto `tools2/t0-intervention-engine`; predict-mode `class-off` and `css-off` use `packages/cli/src/intervene.ts` (`add-css`, `css:` and `class-on` stay try-local). `packages/protocol/src/try.ts`, shared range helpers in `packages/cli/src/sweep-range.ts`, `demo:try` on tools-lab `band-clip`, envelope command `try`.
-- **Commands (Windows 11, PowerShell, worktree):** recorded after rebase in this entry's verification pass.
+- **Built:** Try 0.1 ([PROTOCOL §18](PROTOCOL.md)) rebased onto `tools2/t0-intervention-engine` (`bf46c0d`); predict-mode `class-off` and `css-off` use `packages/cli/src/intervene.ts` (`add-css`, `css:` and `class-on` stay try-local). `packages/protocol/src/try.ts`, shared range helpers in `packages/cli/src/sweep-range.ts`, `demo:try` on tools-lab `band-clip`, envelope command `try`.
+- **Commands (Windows 11, PowerShell, Node 24.18, `.worktrees/tools2-t3`):** `npm install` → exit 0; `npm run build` → exit 0; `npm run typecheck` → exit 0; `npx vitest run tests/unit/sweep.test.ts tests/unit/try.test.ts` → exit 0 (23 tests: sweep 19, try 4); `npx playwright test tests/browser/try.spec.ts --workers=1` → exit 0 (1 test, 12–15 s; first run failed once on the overflow resolved assertion, second run passed).
 - **Not verified:** disposable-copy oracle sweep vs try range agreement; `npm run test:integration`; paired-agent cost claims.
 
 ## 2026-12-11 — T0 intervention engine

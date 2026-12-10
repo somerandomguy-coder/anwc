@@ -360,7 +360,7 @@ An unsettled or incomplete Snapshot is **not** `NOT_SETTLED`: it is `ok:true` da
 
 ### Retry safety
 
-`retry:"safe"` appears only where re-running cannot duplicate an effect: every `INVALID_USAGE` (nothing ran), and every error from `inspect`, `report`, `diff`, `doctor`, `studio`, `explain`, `sweep` and `align` (read-only for the app; `--output` rewrites the same path; `explain` overrides styles and `sweep` resizes only inside their own throwaway browser context). `check` replays declared clicks and fills against a live app, so its non-usage errors are `retry:"unknown"`. Nothing is `unsafe` today. `retry` answers "is it safe to re-run?"; `recovery.retryable` answers "may an unchanged re-run succeed?".
+`retry:"safe"` appears only where re-running cannot duplicate an effect: every `INVALID_USAGE` (nothing ran), and every error from `inspect`, `report`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align` and `try` (read-only for the app; `--output` rewrites the same path; `explain`, `try` and `sweep` apply throwaway page edits only inside their own browser context). `check` replays declared clicks and fills against a live app, so its non-usage errors are `retry:"unknown"`. Nothing is `unsafe` today. `retry` answers "is it safe to re-run?"; `recovery.retryable` answers "may an unchanged re-run succeed?".
 
 ### Exit codes
 
@@ -369,7 +369,7 @@ An unsettled or incomplete Snapshot is **not** `NOT_SETTLED`: it is `ok:true` da
 | 0 | `ok:true`, no gate failed |
 | 1 | `ok:false` with a code other than `INVALID_USAGE`; or `ok:true` with a failed gate: `inspect --fail-on` or `sweep --fail-on` threshold met, `check` `passedAll:false` (with `--baseline`: `baseline.repairVerified:false`), `diff` verdict other than `verified-repair`, `doctor` `ok:false` |
 | 2 | `ok:false`, `INVALID_USAGE` (envelope still printed in JSON mode) |
-| 3 | `inspect`, `explain`, `sweep`, `align`: `ok:true`, but coverage incomplete or readiness unsettled (for `sweep`: at any measured width); takes precedence over `--fail-on` |
+| 3 | `inspect`, `explain`, `sweep`, `align`, `try`: `ok:true`, but coverage incomplete or readiness unsettled (for `sweep` and `try`: at any measured width; for `try` also when restore is not proven); takes precedence over `--fail-on` |
 
 `explain` and `align` have no gate: an unexplained finding or a near-miss is data and never exits 1.
 
