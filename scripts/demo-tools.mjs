@@ -80,6 +80,22 @@ try {
     const healthy = await json('sweep', `${url}&variant=healthy`, '--from', '480', '--to', '1100');
     console.log(`\nHealthy control: ${healthy.summary.findings} findings across ${healthy.summary.captures} widths.`);
     expect(healthy.summary.findings === 0, 'sweep: the healthy control has findings');
+
+    await heading('2b. sweep --axis scroll: when is Save blocked by the sticky header?');
+    const sticky = `${base}/?case=sticky`;
+  const scrollBroken = await json('sweep', sticky, '--axis', 'scroll', '--width', '390', '--height', '700', '--step', '48');
+    const blocked = scrollBroken.findings.find((finding) => (finding.code === 'POINTER_BLOCKED_AT_SAMPLES' || finding.code === 'POINTER_PARTIALLY_BLOCKED') && finding.target.selector.includes('save-form'));
+    expect(blocked?.ranges?.[0]?.from < blocked?.ranges?.[0]?.to, 'sweep scroll: Save was not blocked over a scroll band');
+    const scrollHealthy = await json('sweep', `${sticky}&variant=healthy`, '--axis', 'scroll', '--width', '390', '--height', '700');
+    expect(!scrollHealthy.findings.some((finding) => finding.code.startsWith('POINTER_')), 'sweep scroll: the healthy control has pointer findings');
+
+    await heading('2c. sweep --axis text-scale: from which root font-size does the nav clip?');
+    const scaleUrl = `${base}/?case=text-scale`;
+    const scaleBroken = await json('sweep', scaleUrl, '--axis', 'text-scale', '--width', '360', '--from', '100', '--to', '200', '--step', '8');
+    const textClip = scaleBroken.findings.find((finding) => finding.code === 'TEXT_CLIPPED' && finding.target.label === 'Docs');
+    expect(textClip?.ranges?.[0]?.from >= 112, 'sweep text-scale: Docs text clip did not start at the seeded percent');
+    const scaleHealthy = await json('sweep', `${scaleUrl}&variant=healthy`, '--axis', 'text-scale', '--from', '100', '--to', '200');
+    expect(scaleHealthy.summary.findings === 0, 'sweep text-scale: the healthy control has findings');
   }
 
   if (which === 'try' || which === 'all') {

@@ -2,20 +2,22 @@ import { z } from 'zod';
 import { explainElementSchema, stylesheetLocationSchema } from './explain.js';
 
 /**
- * Sweep 0.1: what `anwc sweep` puts in `data`. One page is resized across a width range; the
- * nine rules run at every grid width, and every width where a finding appears or disappears is
- * narrowed to 1 px by bisection. Each finding gets the exact width ranges where it is present.
+ * Sweep 0.2: what `anwc sweep` puts in `data`. Along `axis` the page is measured on a grid and every
+ * change in findings is narrowed to 1 px (width or scroll) or 1 unit (text-scale percent). Default
+ * axis is `width` (viewport width); `scroll` fixes the viewport and steps `scrollY`; `text-scale`
+ * sets the root `font-size` percentage on `html` (not browser zoom).
  *
- * A range edge is `exact` only when the neighbouring width was measured and the finding was
- * absent there. Widths whose capture was unsettled or incomplete are listed and never count as
- * clean: an unsettled capture proves nothing, and an incomplete one proves the findings it reports
- * but a finding's absence only for nodes it measured, so an edge next to an unmeasured node is not
- * exact.
+ * `measuredWidths` holds the measured position along the axis (viewport width, scrollY, or root
+ * font-size percent) regardless of axis name — Sweep 0.1 JSON used the same field for width only.
  */
-export const SWEEP_SCHEMA_VERSION = '0.1' as const;
+export const SWEEP_SCHEMA_VERSION = '0.2' as const;
 export const SWEEP_MAX_CAPTURES = 2_000;
 
+export const sweepAxisSchema = z.enum(['width', 'scroll', 'text-scale']);
+
 const width = z.number().int().positive();
+/** A position along the sweep axis (viewport width, scrollY, or root font-size percent). */
+const axisPosition = z.number().int().nonnegative();
 const count = z.number().int().nonnegative();
 
 export const sweepBreakpointSchema = z.object({
@@ -27,10 +29,10 @@ export const sweepBreakpointSchema = z.object({
 }).strict();
 
 export const sweepEdgeSchema = z.object({
-  /** First (start edge) or last (end edge) width where the finding is present. */
-  width,
-  /** The neighbouring width on the outside of the range, or null at the sweep limit. */
-  outside: width.nullable(),
+  /** First (start edge) or last (end edge) position where the finding is present. */
+  width: axisPosition,
+  /** The neighbouring position on the outside of the range, or null at the sweep limit. */
+  outside: axisPosition.nullable(),
   /** The outside neighbour was measured, settled and complete, and the finding was absent there. */
   exact: z.boolean(),
   /** A width-based media condition whose truth value changes exactly at this edge, if any. */
@@ -38,8 +40,8 @@ export const sweepEdgeSchema = z.object({
 }).strict();
 
 export const sweepRangeSchema = z.object({
-  from: width,
-  to: width,
+  from: axisPosition,
+  to: axisPosition,
   start: sweepEdgeSchema,
   end: sweepEdgeSchema
 }).strict().refine((range) => range.from <= range.to, 'from must not exceed to');
@@ -54,21 +56,24 @@ export const sweepFindingSchema = z.object({
   /** Widths in the measured set where the finding was present. */
   presentAt: count,
   /** The measured width with the largest magnitude, when the rule has a numeric measure. */
-  worst: z.object({ width, measure: z.string().min(1), value: z.number() }).strict().nullable(),
+  worst: z.object({ width: axisPosition, measure: z.string().min(1), value: z.number() }).strict().nullable(),
   message: z.string().min(1)
 }).strict();
 
 export const sweepResultSchema = z.object({
   schemaVersion: z.literal(SWEEP_SCHEMA_VERSION),
   kind: z.literal('sweep'),
+  axis: sweepAxisSchema,
+  /** Fixed viewport width for scroll and text-scale sweeps; omitted on width axis (width varies). */
+  viewportWidth: width.optional(),
   url: z.string().min(1),
   height: width,
-  range: z.object({ from: width, to: width }).strict(),
+  range: z.object({ from: axisPosition, to: axisPosition }).strict(),
   step: width,
-  /** Every width that was captured, ascending. */
-  measuredWidths: z.array(width),
-  unsettledWidths: z.array(width),
-  incompleteWidths: z.array(width),
+  /** Every position along the axis that was captured, ascending. */
+  measuredWidths: z.array(axisPosition),
+  unsettledWidths: z.array(axisPosition),
+  incompleteWidths: z.array(axisPosition),
   findings: z.array(sweepFindingSchema),
   breakpoints: z.array(sweepBreakpointSchema),
   summary: z.object({
@@ -85,8 +90,12 @@ export const sweepResultSchema = z.object({
   if (result.summary.findings !== result.findings.length) context.addIssue({ code: z.ZodIssueCode.custom, message: 'summary.findings must equal findings.length', path: ['summary'] });
   const complete = result.unsettledWidths.length === 0 && result.incompleteWidths.length === 0;
   if (result.summary.evidenceComplete !== complete) context.addIssue({ code: z.ZodIssueCode.custom, message: 'evidenceComplete must reflect unsettled and incomplete widths', path: ['summary', 'evidenceComplete'] });
+  if (result.axis !== 'width' && result.viewportWidth === undefined) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'viewportWidth is required when axis is scroll or text-scale', path: ['viewportWidth'] });
+  }
 });
 
+export type SweepAxis = z.infer<typeof sweepAxisSchema>;
 export type SweepBreakpoint = z.infer<typeof sweepBreakpointSchema>;
 export type SweepEdge = z.infer<typeof sweepEdgeSchema>;
 export type SweepRange = z.infer<typeof sweepRangeSchema>;

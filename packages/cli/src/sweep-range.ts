@@ -1,5 +1,12 @@
 import type { ExplainElement, Finding, Measurement, SweepBreakpoint, SweepEdge, SweepFinding, SweepRange } from '@anwc/protocol';
 
+/**
+ * Axis-neutral sweep grid and bisection shared by `anwc sweep` on every `--axis`:
+ * viewport width (px), document scrollY (px), or root font-size (percent). Each capture is keyed
+ * by its position along the axis in `WidthObservation.width`; `measuredWidths` in Sweep 0.2 uses
+ * the same numbers regardless of axis.
+ */
+
 /** The coarse grid: `from`, every `step` after it, and always `to`. */
 export function gridWidths(from: number, to: number, step: number): number[] {
   const widths: number[] = [];
@@ -8,8 +15,9 @@ export function gridWidths(from: number, to: number, step: number): number[] {
   return widths;
 }
 
-/** What one width showed: the findings by identity key, or nothing usable. */
+/** What one position along the sweep axis showed: findings by identity key, or nothing usable. */
 export type WidthObservation = {
+  /** Position on the axis: viewport width, scrollY, or root font-size percent (field name kept for Sweep 0.1 readers). */
   width: number;
   settled: boolean;
   complete: boolean;

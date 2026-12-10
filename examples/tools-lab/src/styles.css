@@ -40,4 +40,28 @@ button { padding: 10px 14px; border: 0; border-radius: 8px; background: #23395d;
 .near .features li:last-child { margin-left: -4px; }
 .near .hero-title { position: relative; left: 3px; }
 
+/* sticky: a sticky header covers Save for a band of scroll positions; healthy adds scroll-padding-top. */
+html.sticky-scroll-pad { scroll-padding-top: 72px; }
+.sticky-form.healthy .sticky-bar { position: static; box-shadow: none; }
+.sticky-form { max-width: 420px; }
+.sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 16px 0;
+  background: #f4f2ec;
+  border-bottom: 1px solid #d8dde8;
+}
+.sticky-bar h2 { margin: 0; font-size: 1.25rem; }
+.sticky-body p { margin: 0 0 16px; line-height: 1.45; }
+.sticky-body button { margin-top: 8px; position: relative; z-index: 1; }
+/* Room below Save so document scroll can push the button under the sticky bar. */
+.sticky-body::after { content: ''; display: block; height: 120vh; }
+.sticky-bar { box-shadow: 0 1px 0 #d8dde8; }
+
+/* text-scale: a nowrap nav clips when the root font-size grows. */
+.top-nav { display: flex; flex-wrap: wrap; gap: 12px; max-width: 340px; font-size: 0.875rem; }
+.top-nav a { color: #23395d; text-decoration: none; padding: 4px 0; }
+.top-nav.tight { flex-wrap: nowrap; overflow: hidden; max-width: 220px; white-space: nowrap; }
+
 #status { margin-top: 24px; font-weight: 700; }
