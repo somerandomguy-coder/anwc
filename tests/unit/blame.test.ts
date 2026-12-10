@@ -8,6 +8,7 @@ import {
   formatBlameText,
   isActionableFinding,
   nodeIdsForBlame,
+  pairAttemptsReserved,
   parseBlameArguments,
   snapshotsRestored
 } from '../../packages/cli/src/blame.js';
@@ -27,6 +28,14 @@ const finding = (overrides: Partial<Finding> = {}): Finding => ({
   acknowledged: false,
   suggestion: null,
   ...overrides
+});
+
+describe('pairAttemptsReserved', () => {
+  test('reserves n-choose-2 slots when singles are not decisive', () => {
+    expect(pairAttemptsReserved(0, 3, true)).toBe(3);
+    expect(pairAttemptsReserved(1, 3, true)).toBe(0);
+    expect(pairAttemptsReserved(0, 2, false)).toBe(0);
+  });
 });
 
 describe('parseBlameArguments', () => {
