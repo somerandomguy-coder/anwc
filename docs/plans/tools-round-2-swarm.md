@@ -7,9 +7,9 @@ Plan source: [TOOLS_ROUND_2.md](../TOOLS_ROUND_2.md). **Review plan (binding): [
 | ID | Branch / worktree | State | Notes |
 | --- | --- | --- | --- |
 | W0 | `tools2/w0-ports` | **Done** (`23e32e9`) | `ANWC_*_PORT`, `tests/browser/ports.ts`, literal grep test |
-| I1 | `tools2/integration` (`32f2c2a`) | **Gates pending** | Merges T0–T6 + W0 port fix in browser specs; [I1 integrate T0–T4](72df3a0e-e5d6-4c29-a571-3acd6ebb81cd) — resume `test:browser` / `demo*` |
+| I1 | `tools2/integration` (`06b9a99`) | **Gates green** | [I1 integrate T0–T4](72df3a0e-e5d6-4c29-a571-3acd6ebb81cd): build/typecheck/unit **569**/browser **86** (`ANWC_LAB_PORT=4278` if 4178 is foreign), demo/demo:cheat/demo:tools **0**; D1 capacity **0%** disturbed |
 | T6 | `tools2/t6-contract` / `integration` | **Merged** (`cb5b7de`, docs `8ac2de4`) | [T6 rebase on integration](7b74d3d2-c197-456c-ad4b-8d4b36c65fa7): 6 unit + 2 browser on integration |
-| V1–V4 | `tools2/integration` | **Queued** | Oracles + intervene property test (review §V1–V4) |
+| V1–V4 | `tools2/v*-oracle` / `v4-intervene-property` | **Rebase needed** | Branches still at `6e0c3d1`; replay onto `06b9a99` then oracles (review §V1–V4) |
 | V5, T5, R1 | — | Queued | After V1–V4 |
 
 **Maintainer (2026-12-11):** P07 MCP **yes**, P08 watch **yes**, 0.2 **tarball-only** (no npm publish).
@@ -50,13 +50,13 @@ Run Vitest and Playwright from PowerShell. Touch only each card's **Own** files 
 | T3 | `tools2/t3-try` | **Rebased on T0** (`16d466a`) | [T3 rebase onto T0](943ba900-5bf2-4720-841a-797d6763f736): §18 Try; `intervene` for class-off/css-off; 23 unit + 1 browser |
 | T4 | `tools2/t4-sweep-axes` | **Done** (`404f46b`, local) | [T4 sweep](d022f4b4-0f41-4fb6-838d-7416d3f48695) + verified [T4 rebase onto T3](02beab79-7d0a-4a09-9626-b4e84b8605ed): Sweep 0.2, axes in `sweep-range.ts`; 20 unit + 6 browser + `demo-tools` sweep steps |
 
-**Swarm code complete (T0–T4).** T5/T6 not started. **T4 does not include T1/T2** (parallel forks from T0).
+**Integration branch (`tools2/integration`):** T0–T6 + W0 merged; I1 gates recorded in HISTORY @ `06b9a99`. **Not on `main` yet** (no push until sign-off). T5/R1 still queued after V*.
 
 **Merge hazards:** `examples/tools-lab`, `demo-tools.mjs`, `sweep.ts` / `sweep-range.ts`, PROTOCOL §13–§18 — resolve when landing T1+T2 before or after T3/T4. **`packages/cli/src/intervene.ts`:** T1 (`b93125b`) and T2 (`0b0e9fd`) both patched tsx/React-watch on top of `bf46c0d` — **reconcile one combined fix** when merging T1 then T2 (do not keep both diffs blindly).
 
 **PROTOCOL stack (target on `main`):** §15 Trial, §16 Blame, §17 Capacity, §18 Try, §13 Sweep 0.2 (axis).
 
-**Known gaps (hand-backs):** T0 performance/oracles; T1 `--pairs` not run, declaration-off/style-set fallbacks; T3 try oracle + `demo:try`; T4 real-app; port **4178** fights between worktrees — run browser tests one worktree at a time.
+**Known gaps (post-I1):** Oracles V1–V3, V4 property test, V5 real-apps, T5 docs/CI; T1 `--pairs` until V1; port **4178** / `reuseExistingServer` on dev — use `ANWC_LAB_PORT` offset or stop foreign lab servers (CI uses fresh ports).
 
 **T1 partial logic (post-rebase):** pair ablation budget-only; `class-off` limited to `*-util`; inline author rules use style-set only.
 
@@ -64,11 +64,4 @@ Run Vitest and Playwright from PowerShell. Touch only each card's **Own** files 
 
 ## Integration (coordinator)
 
-Suggested merge into `main` (after sign-off, PowerShell from repo root):
-
-1. `git merge tools2/t0-intervention-engine`
-2. `git merge tools2/t1-blame` then `tools2/t2-capacity` (expect tools-lab conflicts)
-3. `git merge tools2/t3-try`
-4. `git merge tools2/t4-sweep-axes` (should align with T3 if already merged; else merge T4 brings T3+T0 only)
-
-Then `npm run build`, `npm run typecheck`, focused card tests, optional `npm run test:integration`. Queue **T5** (`demo:experiments`, docs, POSITIONING) — includes fixing full `demo:tools` once T1–T3 are on `main` (T4 noted `try` step fails on unmerged branches).
+After maintainer sign-off: fast-forward **`main`** to `tools2/integration` (`06b9a99`), push, watch CI. Until then keep work on `.worktrees/tools2-i1`. Next parallel work: **rebase V1–V4** onto integration tip, then **V5**, **T5**, **R1** (tarball-only 0.2).
