@@ -59,12 +59,13 @@ Three commands that answer questions a test runner or a screenshot can't:
 | `anwc explain URL` | Why is this button covered, and which fix would work? | The stacking contexts and the z-index or paint layer that put the blocker on top, the `styles.css` line of each deciding declaration, and measured what-ifs ("`button { z-index: 3 }` still blocked 25/25; `.summary-card { z-index: 3 }` unblocked"), checked against the browser's own hit test |
 | `anwc sweep URL` | At which widths does the layout break? | Every finding's exact width range to 1 px ("641-797 px"), each edge confirmed by the neighbouring width, and the media query that changes there |
 | `anwc align URL` | What is almost, but not quite, aligned? | Near-misses with numbers and source lines: "text start 3 px right of the edge shared by h3, p", "the gap before 'Audit log' is 12 px; the others are 16 px" |
+| `anwc capacity URL` | How many characters or list items fit before it breaks? | Per width: characters of the slot's own words (or items in a `.map()` list) that still pass the nine rules, with the first finding code past the limit |
 
 ```bash
 npm run demo:tools
 ```
 
-runs all three on a seeded lab app (`examples/tools-lab`) next to healthy controls, offline. What each can't measure is in [PROTOCOL §12-14](docs/PROTOCOL.md): paint is never measured, what-ifs are not repairs, a sweep resizes one page rather than reloading it, and a near-miss is an inference from what is almost aligned, not a design check.
+runs explain, sweep and align on a seeded lab app (`examples/tools-lab`) next to healthy controls, offline. What each can't measure is in [PROTOCOL §12-14](docs/PROTOCOL.md): paint is never measured, what-ifs are not repairs, a sweep resizes one page rather than reloading it, and a near-miss is an inference from what is almost aligned, not a design check.
 
 ## How it works
 

@@ -6,3 +6,4 @@ export * from './explain.js';
 export * from './sweep.js';
 export * from './align.js';
 export * from './blame.js';
+export * from './capacity.js';

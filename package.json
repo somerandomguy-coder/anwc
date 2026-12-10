@@ -24,6 +24,7 @@
     "demo:sweep": "node scripts/demo-tools.mjs sweep",
     "demo:align": "node scripts/demo-tools.mjs align",
     "demo:blame": "node scripts/demo-tools.mjs blame",
+    "demo:capacity": "node scripts/demo-tools.mjs capacity",
     "bench": "tsx packages/benchmark/src/main.ts",
     "pack:packages": "node scripts/pack.js"
   },

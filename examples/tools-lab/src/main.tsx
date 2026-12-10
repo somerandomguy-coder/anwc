@@ -6,7 +6,7 @@ import './styles.css';
  * Seeded cases for the explain, sweep and align tools. Each case has a broken variant with one
  * planted defect and a healthy control that differs only in that defect.
  */
-const caseIds = ['stacking-trap', 'band-clip', 'near-miss', 'blame'] as const;
+const caseIds = ['stacking-trap', 'band-clip', 'near-miss', 'blame', 'capacity'] as const;
 type CaseId = typeof caseIds[number];
 
 function StackingTrap({ broken, onPay }: { broken: boolean; onPay: () => void }) {
@@ -39,6 +39,34 @@ function BlameCard({ broken, onPick }: { broken: boolean; onPick: () => void }) 
   </article>;
 }
 
+function buildLabel(words: string[], len: number): string {
+  if (len <= 0) return '';
+  let text = '';
+  let index = 0;
+  while (text.length < len) {
+    if (text.length > 0) text += ' ';
+    text += words[index % words.length]!;
+    index += 1;
+  }
+  return text.slice(0, len);
+}
+
+function CapacityCase({ broken, len, items }: { broken: boolean; len: number; items: number }) {
+  const words = 'Start the annual Team plan'.split(' ');
+  const pool = ['Projects', 'Reports', 'Approvals', 'Audit log', 'SSO', 'Priority support'];
+  const features = Array.from({ length: items }, (_, index) => pool[index % pool.length]!);
+  return <section className={`capacity-card ${broken ? 'tight' : ''}`} aria-label="Capacity">
+    <h2 data-anwc-key="plan-name">Team</h2>
+    <p className="capacity-price">$24</p>
+    <div className="cta-wrap">
+      <button data-anwc-key="capacity-cta" data-anwc-expect="interactive">{buildLabel(words, len)}</button>
+    </div>
+    <ul className="capacity-features" aria-label="Features">
+      {features.map((name) => <li key={name}>{name}</li>)}
+    </ul>
+  </section>;
+}
+
 function NearMiss({ broken, allowPrice }: { broken: boolean; allowPrice: boolean }) {
   return <div className={broken ? 'near' : ''}>
     <h2 className="hero-title" data-anwc-key="hero-title">Plans for every team</h2>
@@ -68,6 +96,7 @@ function App() {
     {caseId === 'band-clip' && <BandClip broken={broken} onPick={(plan) => setStatus(`${plan} plan chosen`)} />}
     {caseId === 'near-miss' && <NearMiss broken={broken} allowPrice={search.get('allow') === 'price'} />}
     {caseId === 'blame' && <BlameCard broken={broken} onPick={() => setStatus('Pro plan chosen')} />}
+    {caseId === 'capacity' && <CapacityCase broken={broken} len={Math.max(1, Number(search.get('len') ?? '30') || 30)} items={Math.max(1, Number(search.get('items') ?? '6') || 6)} />}
     <p id="status" role="status">{status}</p>
   </main>;
 }

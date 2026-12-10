@@ -1,6 +1,6 @@
 # Working on ANWC as an agent
 
-ANWC is a development-only React/Vite JSX transform plus a Chromium collector, with a CLI (`inspect`, `report`, `check`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`, `blame`) and a studio UI. This page tells a contributing agent where the truth lives, which commands exist, and what "done" means. It does not restate capability claims; those belong to STATUS.
+ANWC is a development-only React/Vite JSX transform plus a Chromium collector, with a CLI (`inspect`, `report`, `check`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`, `blame`, `capacity`) and a studio UI. This page tells a contributing agent where the truth lives, which commands exist, and what "done" means. It does not restate capability claims; those belong to STATUS.
 
 ## Where the truth lives
 
@@ -32,7 +32,7 @@ Root `package.json` scripts (run from the repo root):
 | `npm run test:browser` | `playwright test` over `tests/browser`; starts the example apps itself. |
 | `npm run test:integration` | typecheck, unit, browser and build in sequence. Run once at a batch boundary, not after every edit. |
 | `npm run dev` | Starts the demo shop (`vite examples/shop`). Pass `-- --host 127.0.0.1 --port 4175 --strictPort`. |
-| `npm run anwc -- <command>` | Runs the CLI from source via `tsx`: `inspect`, `report`, `check`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`, `blame`. |
+| `npm run anwc -- <command>` | Runs the CLI from source via `tsx`: `inspect`, `report`, `check`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`, `blame`, `capacity`. |
 | `npm run demo` | Measures the seeded checkout defect, repairs a disposable copy under `artifacts/demo`, and runs `check --baseline`; exit 0 only for a verified repair whose independent click went from failing to working. The script header shows how to pause between steps. |
 | `npm run demo:cheat` | Same demo with a fake repair that hides the button; passes only if ANWC rejects it. |
 | `npm run demo:tools` | Runs `explain`, `sweep` and `align` on the seeded tools lab (`examples/tools-lab`) next to each healthy control; exit 0 only when every planted defect is found and every control is clean. |
@@ -40,6 +40,7 @@ Root `package.json` scripts (run from the repo root):
 | `npm run demo:sweep` | The `sweep` part of `demo:tools` only. |
 | `npm run demo:align` | The `align` part of `demo:tools` only. |
 | `npm run demo:blame` | `anwc blame` on the seeded tools-lab blame case next to its healthy control. |
+| `npm run demo:capacity` | `anwc capacity` on the tools-lab capacity case next to its healthy control. |
 | `npm run bench -- <command>` | Runs the evaluator CLI (`packages/benchmark`), for example `validate`, `practice-setup`, `practice-dryrun`. See [docs/EVALUATOR_SETUP.md](docs/EVALUATOR_SETUP.md). |
 | `npm run pack:packages` | Packs the local alpha tarballs. |
 

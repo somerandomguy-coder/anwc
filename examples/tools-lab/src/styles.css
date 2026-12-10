@@ -45,4 +45,11 @@ button { padding: 10px 14px; border: 0; border-radius: 8px; background: #23395d;
 .blame-card.blame-broken { overflow: hidden; padding: 26px; }
 .nowrap-util { white-space: nowrap; }
 
+/* capacity: the CTA and feature row clip when the broken variant is narrow. */
+.capacity-card { max-width: 420px; padding: 24px; border-radius: 14px; background: #fff; }
+.capacity-card h2, .capacity-price { margin: 0 0 12px; }
+.capacity-features { display: flex; flex-wrap: nowrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.capacity-features li { padding: 6px 10px; border-radius: 6px; background: #e6ebf3; white-space: nowrap; }
+.capacity-card.tight .cta-wrap { max-width: 176px; overflow: hidden; }
+.capacity-card.tight .cta-wrap button { white-space: nowrap; }
 #status { margin-top: 24px; font-weight: 700; }

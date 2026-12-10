@@ -1,4 +1,4 @@
-// Tools demo: explain, sweep and align on the seeded tools lab (examples/tools-lab), each next to
+// Tools demo: explain, sweep, align and capacity on the seeded tools lab (examples/tools-lab), each next to
 // its healthy control. Starts its own dev server; nothing is edited.
 //   npm run demo:tools              all three
 //   npm run demo:explain            why a button is covered, and which CSS change would work
@@ -14,7 +14,7 @@ import { createServer } from 'vite';
 const root = resolve(import.meta.dirname, '..');
 const app = join(root, 'examples', 'tools-lab');
 const step = process.argv.includes('--step');
-const which = process.argv.slice(2).find((arg) => ['explain', 'sweep', 'align', 'blame', 'all'].includes(arg)) ?? 'all';
+const which = process.argv.slice(2).find((arg) => ['explain', 'sweep', 'align', 'blame', 'capacity', 'all'].includes(arg)) ?? 'all';
 
 function anwc(...args) {
   return new Promise((resolveRun, reject) => {
@@ -93,6 +93,19 @@ try {
     expect(report?.contributing.length >= 1, 'blame: expected a contributing padding declaration');
     const healthy = await json('blame', `${url}&variant=healthy`, '--viewport', '240x700');
     expect(healthy.summary.findings === 0, 'blame: the healthy control should have no actionable findings');
+  }
+
+  if (which === 'capacity' || which === 'all') {
+    await heading('5. capacity: how many characters fit before the layout breaks?');
+    const url = `${base}/?case=capacity`;
+    const shown = await anwc('capacity', url, '--widths', '390,768', '--key', 'capacity-cta');
+    console.log(shown.stdout);
+    const broken = await json('capacity', url, '--widths', '390,768', '--key', 'capacity-cta');
+    const at390 = broken.results[0]?.byWidth.find((entry) => entry.width === 390);
+    expect(at390?.status === 'known' && at390.alreadyOver, 'capacity: the planted CTA should already be over at 390 px');
+    const healthy = await json('capacity', `${url}&variant=healthy&len=30`, '--widths', '390,768', '--key', 'capacity-cta');
+    const healthy390 = healthy.results[0]?.byWidth.find((entry) => entry.width === 390);
+    expect(healthy390?.status !== 'known' || !healthy390.alreadyOver, 'capacity: the healthy control should not already be over its limit at 390 px');
   }
 
   if (which === 'align' || which === 'all') {
