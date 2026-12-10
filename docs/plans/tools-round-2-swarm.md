@@ -9,7 +9,10 @@ Plan source: [TOOLS_ROUND_2.md](../TOOLS_ROUND_2.md). **Review plan (binding): [
 | W0 | `tools2/w0-ports` | **Done** (`23e32e9`) | `ANWC_*_PORT`, `tests/browser/ports.ts`, literal grep test |
 | I1 | `tools2/integration` (`06b9a99`) | **Gates green** | [I1 integrate T0–T4](72df3a0e-e5d6-4c29-a571-3acd6ebb81cd): build/typecheck/unit **569**/browser **86** (`ANWC_LAB_PORT=4278` if 4178 is foreign), demo/demo:cheat/demo:tools **0**; D1 capacity **0%** disturbed |
 | T6 | `tools2/t6-contract` / `integration` | **Merged** (`cb5b7de`, docs `8ac2de4`) | [T6 rebase on integration](7b74d3d2-c197-456c-ad4b-8d4b36c65fa7): 6 unit + 2 browser on integration |
-| V1–V4 | `tools2/v*-oracle` / `v4-intervene-property` | **Rebase needed** | Branches still at `6e0c3d1`; replay onto `06b9a99` then oracles (review §V1–V4) |
+| V3 | `tools2/v3-try-oracle` (`5305f70`) | **Done (local)** | [V3 try oracle](1dfb0e80-1a6c-4e8a-91ab-39bc9145155b): 4/4 band-clip within 1 px; 6 unit + 2 browser; `demo:try` 0 — **rebase onto `06b9a99` before merge** |
+| V4 | `tools2/v4-intervene-property` (`b4d82fc`) | **Done (local)** | [V4 intervene property](c9800e71-7323-4272-8005-60394cf62c82): 5 unit + 7 browser; remeasure 4.80 ms — **rebase onto `06b9a99` before merge** |
+| V1 | `tools2/v1-blame-oracle` (`6e0c3d1` + WIP) | **In progress** | 52-case browser run **failed** (`oracleDecisiveCause` undefined at `blame.property.spec.ts:67`); uncommitted oracle corpus files in `.worktrees/tools2-v1` |
+| V2 | `tools2/v2-capacity-oracle` | **Not started** | Still at `6e0c3d1`; blocked on rebase + oracle after I1 D1 fix on integration |
 | V5, T5, R1 | — | Queued | After V1–V4 |
 
 **Maintainer (2026-12-11):** P07 MCP **yes**, P08 watch **yes**, 0.2 **tarball-only** (no npm publish).
@@ -56,7 +59,7 @@ Run Vitest and Playwright from PowerShell. Touch only each card's **Own** files 
 
 **PROTOCOL stack (target on `main`):** §15 Trial, §16 Blame, §17 Capacity, §18 Try, §13 Sweep 0.2 (axis).
 
-**Known gaps (post-I1):** Oracles V1–V3, V4 property test, V5 real-apps, T5 docs/CI; T1 `--pairs` until V1; port **4178** / `reuseExistingServer` on dev — use `ANWC_LAB_PORT` offset or stop foreign lab servers (CI uses fresh ports).
+**Known gaps (post-I1):** V1 blame oracle finish + `--pairs`; V2 capacity oracle; merge V3/V4 after rebase; V5 real-apps; T5 docs/CI. Port **4178** / `reuseExistingServer`: foreign vite on 4178 or 4278 still causes wrong `file` paths in explain/sweep — free the target port or set `CI=1` for a fresh webServer.
 
 **T1 partial logic (post-rebase):** pair ablation budget-only; `class-off` limited to `*-util`; inline author rules use style-set only.
 
