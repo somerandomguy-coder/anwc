@@ -7,9 +7,10 @@ Plan source: [TOOLS_ROUND_2.md](../TOOLS_ROUND_2.md). **Review plan (binding): [
 | ID | Branch / worktree | State | Notes |
 | --- | --- | --- | --- |
 | W0 | `tools2/w0-ports` | **Done** (`23e32e9`) | `ANWC_*_PORT`, `tests/browser/ports.ts`, literal grep test |
-| I1 | `tools2/integration` / `.worktrees/tools2-i1` | **Running** | Merge T0→T4 per review §I1 |
-| V1–V4 | card branches → integration | Queued | After I1 |
-| V5, T5, T6, R1 | — | Queued | Per review §4 |
+| I1 | `tools2/integration` (`6e0c3d1`) | **Gates in progress** | [I1 integrate T0–T4](72df3a0e-e5d6-4c29-a571-3acd6ebb81cd): merges done; browser/demo gates may still be running |
+| T6 | `tools2/t6-contract` (`9702afd`) | **Rebase needed** | [T6 layout contracts](ce26e2d8-a73d-4816-8118-9949c44cd753): 11 unit + 2 browser; base **9b68202** → rebase on `6e0c3d1` before merge |
+| V1–V4 | `tools2/integration` | **Queued** | Oracles + intervene property test (review §V1–V4) |
+| V5, T5, R1 | — | Queued | After V1–V4 |
 
 **Maintainer (2026-12-11):** P07 MCP **yes**, P08 watch **yes**, 0.2 **tarball-only** (no npm publish).
 
