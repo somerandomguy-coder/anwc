@@ -1,0 +1,75 @@
+{
+  "source": "docs/plans/tools-round-2-review.md",
+  "tasks": [
+    {
+      "id": "W0",
+      "title": "Per-worktree ports for browser tests and demos",
+      "depends": [],
+      "branch": "tools2/w0-ports",
+      "brief": "Do task W0 in docs/plans/tools-round-2-review.md section 4: ANWC_SHOP_PORT, ANWC_LANDING_PORT, ANWC_DASHBOARD_PORT, ANWC_LAB_PORT read by playwright.config.ts, a tests/browser/ports.ts helper, demo scripts; no literal 127.0.0.1:41xx left in tests/browser; AGENTS.md updated. Done when the full browser suite passes on default ports and the tools-lab, sweep and explain specs pass with ANWC_LAB_PORT=4278 while 4178 is taken."
+    },
+    {
+      "id": "I1",
+      "title": "Integrate T0-T4 into main",
+      "depends": ["W0"],
+      "branch": "tools2/integration",
+      "brief": "Do task I1 in docs/plans/tools-round-2-review.md: merge tools2/t0-intervention-engine, t1-blame, t2-capacity, t3-try, t4-sweep-axes in that order; fix D1 and D2 in packages/cli/src/intervene.ts per standing decision 2.4; rewrite STATUS once (D6). Run every gate listed there and record exit codes and counts. You are the only agent allowed to fast-forward main for this task; watch CI on Windows and Linux."
+    },
+    {
+      "id": "V1",
+      "title": "Blame oracle against real file edits, and --pairs",
+      "depends": ["I1"],
+      "branch": "tools2/v1-blame-oracle",
+      "brief": "Do task V1 in docs/plans/tools-round-2-review.md: generated CSS cases, delete each decisive line for real in a disposable copy, the finding must go; record the agreement rate over at least 50 cases; run --pairs on a redundant-cause case."
+    },
+    {
+      "id": "V2",
+      "title": "Capacity after the engine fix, React oracle, monotonicity",
+      "depends": ["I1"],
+      "branch": "tools2/v2-capacity-oracle",
+      "brief": "Do task V2 in docs/plans/tools-round-2-review.md: re-run capacity with the fixed React watch and record the disturbed share; ?len=N clean and N+1 reports the code at two widths, same for ?items; add a non-monotonic lab slot reported as such."
+    },
+    {
+      "id": "V3",
+      "title": "Try oracle against real edits, demo:try",
+      "depends": ["I1"],
+      "branch": "tools2/v3-try-oracle",
+      "brief": "Do task V3 in docs/plans/tools-round-2-review.md: for each listed edit on band-clip, compare try's predicted resolved and introduced ranges with a real sweep of an edited disposable copy (within 1 px); CLASS_NOT_GENERATED check; npm run demo:try."
+    },
+    {
+      "id": "V4",
+      "title": "Engine restore property test and remeasure timing",
+      "depends": ["I1"],
+      "branch": "tools2/v4-engine-property",
+      "brief": "Do task V4 in docs/plans/tools-round-2-review.md: a fast-check property that random interventions on the lab and shop restore (restoreVerified), unknown after a failed restore; remeasure timing for 50 nodes logged, fail only above 50 ms."
+    },
+    {
+      "id": "V5",
+      "title": "Real-app runs: solar dashboard and Almond desktop",
+      "depends": ["I1"],
+      "branch": "tools2/v5-real-apps",
+      "brief": "Do task V5 in docs/plans/tools-round-2-review.md: run blame, capacity, try and sweep --axis on copies under artifacts/real-apps only (never the original repositories); expect blame to name min-h-[360px] at TradingChart.tsx:291; fix tool bugs found with BUG_LEDGER rows; record both apps in HISTORY."
+    },
+    {
+      "id": "T5",
+      "title": "demo:experiments, README, POSITIONING, CONCEPTS",
+      "depends": ["V1", "V2", "V3"],
+      "branch": "tools2/t5-demo-docs",
+      "brief": "Do task T5 in docs/plans/tools-round-2-review.md and TOOLS_ROUND_2.md: npm run demo:experiments in CI; README lists validated tools only; POSITIONING prior art and pitch; CONCEPTS terms; STATUS and HISTORY."
+    },
+    {
+      "id": "T6",
+      "title": "Learned layout contracts (contract learn|check)",
+      "depends": ["I1"],
+      "branch": "tools2/t6-contracts",
+      "brief": "Do card T6 in docs/TOOLS_ROUND_2.md, building on sweep-range.ts; measure and record the noise rate on a harmless edit before any pitch text."
+    },
+    {
+      "id": "R1",
+      "title": "Prepare 0.2.0 (maintainer tags and publishes)",
+      "depends": ["T5", "V4", "V5"],
+      "branch": "tools2/r1-release-prep",
+      "brief": "Do task R1 in docs/plans/tools-round-2-review.md: create CHANGELOG.md, bump to 0.2.0-alpha.0, pack, consumer test, one real-app install per USE_WITHOUT_CHANGING_YOUR_PROJECT. Stop before tagging or publishing."
+    }
+  ]
+}

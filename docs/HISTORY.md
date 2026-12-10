@@ -6,6 +6,12 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-12-11 — Agent board: agents hand work to each other
+
+- **What:** `npm run board` (`scripts/agents/board.mjs`) is a file-based task board and inbox shared by every worktree (`.agents/board/`, git-ignored). `npm run board:dispatch` (`scripts/agents/dispatch.mjs`) starts a headless worker on the next ready task, in its own worktree with its own ports, using only the commands and permissions in a git-ignored `.agents/workers.json` (the example is `scripts/agents/workers.example.json`). Tasks W0, I1, V1–V5, T5, T6 and R1 from [the review](plans/tools-round-2-review.md) are in `docs/plans/tools-round-2-tasks.json`. Usage: [AGENT_BOARD](AGENT_BOARD.md).
+- **Commands (Windows 11, PowerShell, Node 24):** `npx vitest run tests/unit/agent-board.test.ts` → exit 0 (5 tests: ordered claims with depends, state moves, re-init keeps states, a waiting agent woken by its message, 6 parallel claims with exactly 1 winner); `npm run typecheck` → exit 0; `npx vitest run tests/unit/doc-drift.test.ts` → exit 0 (5); `npm run board -- init` → 10 tasks; `node scripts/agents/dispatch.mjs --worker claude --dry-run` printed W0's worktree, ports and prompt (the example config was copied for the dry run and removed afterwards).
+- **Not done:** no worker has been dispatched. That waits for the maintainer to review the worker permissions.
+
 ## 2026-12-11 — Tools round 2 planned: experiments on the page
 
 - **Plan:** [TOOLS_ROUND_2](TOOLS_ROUND_2.md). Theme: ANWC changes one thing on the page, re-measures with the same rules, restores, and reports the difference. Cards: T0 intervention engine, T1 `blame` (which declarations or classes cause a finding), T2 `capacity` (characters and list items a slot holds per width), T3 `try` (an edit's resolved and introduced findings by width range, before the edit), T4 `sweep --axis scroll|text-scale`, T5 demo and docs, T6 learned layout contracts (`contract learn|check`). Nothing is built.

@@ -16,6 +16,7 @@ ANWC is a development-only React/Vite JSX transform plus a Chromium collector, w
 | Finished plans, Phase 3 cards, launch and pitch material | [docs/archive/](docs/archive/) | Historical; not current guidance. |
 | Vocabulary and where each term lives in code | [docs/CONCEPTS.md](docs/CONCEPTS.md) | Use these words in code, folder names and docs. |
 | Past mistakes and their fixes | [docs/solutions/](docs/solutions/README.md) | Search the frontmatter before debugging something that looks familiar. |
+| Who is doing which task right now, and messages between agents | `npm run board -- list`, [docs/AGENT_BOARD.md](docs/AGENT_BOARD.md) | Live state is in the git-ignored `.agents/board/`; the durable record stays in HISTORY and the swarm ledger. |
 | Every fixed bug and the test that guards it | [docs/BUG_LEDGER.md](docs/BUG_LEDGER.md) | Add a row when you fix a bug: symptom, cause, the property that would have caught it, and the test. |
 | What the code relies on but does not state, with its evidence level | [docs/INVARIANTS.md](docs/INVARIANTS.md) | Property tests in `tests/unit/*.property.test.ts` and `tests/browser/*.property.spec.ts`; fixed seed by default, `ANWC_PROPERTY_SCALE` / `ANWC_PROPERTY_SEED` for a soak run. |
 
@@ -40,6 +41,8 @@ Root `package.json` scripts (run from the repo root):
 | `npm run demo:sweep` | The `sweep` part of `demo:tools` only. |
 | `npm run demo:align` | The `align` part of `demo:tools` only. |
 | `npm run bench -- <command>` | Runs the evaluator CLI (`packages/benchmark`), for example `validate`, `practice-setup`, `practice-dryrun`. See [docs/EVALUATOR_SETUP.md](docs/EVALUATOR_SETUP.md). |
+| `npm run board -- <command>` | The shared agent task board and inbox (`list`, `next`, `claim`, `set`, `send`, `inbox`, `watch`, `wait`). Every worktree shares one board. See [docs/AGENT_BOARD.md](docs/AGENT_BOARD.md). |
+| `npm run board:dispatch` | Starts a headless agent (a worker named in `.agents/workers.json`) on the next ready board task, in its own worktree with its own ports. Usage in [docs/AGENT_BOARD.md](docs/AGENT_BOARD.md). |
 | `npm run pack:packages` | Packs the local alpha tarballs. |
 
 Focused runs: `npx vitest run tests/unit/diff.test.ts`, `npx playwright test tests/browser/shop.spec.ts`. Rebuild only the studio assets with:

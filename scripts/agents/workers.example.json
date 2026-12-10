@@ -1,0 +1,23 @@
+{
+  "_read_me": "Copy to <main checkout>/.agents/workers.json (git-ignored) and review every flag before the first dispatch. A worker runs unattended with these permissions. '{prompt}' is replaced with the task prompt. Pushing to main is not in this list on purpose: workers push their own branch; the integrator (I1) is run by a person or the coordinator session.",
+  "workers": {
+    "claude": {
+      "command": "claude",
+      "args": [
+        "-p", "{prompt}",
+        "--permission-mode", "acceptEdits",
+        "--allowedTools",
+        "Read", "Edit", "Write", "Glob", "Grep",
+        "Bash(npm install)", "Bash(npm ci)", "Bash(npm run *)", "Bash(npx vitest *)", "Bash(npx playwright *)", "Bash(npx tsc *)",
+        "Bash(node scripts/agents/board.mjs *)",
+        "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)", "Bash(git add *)", "Bash(git commit *)", "Bash(git rebase *)", "Bash(git fetch*)",
+        "Bash(git push origin tools2/*)"
+      ]
+    },
+    "_cursor_example": {
+      "_note": "Only if the Cursor CLI is installed (cursor-agent). Rename the key to 'cursor' to enable it, and check its flags with: cursor-agent --help",
+      "command": "cursor-agent",
+      "args": ["-p", "{prompt}"]
+    }
+  }
+}

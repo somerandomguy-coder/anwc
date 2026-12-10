@@ -24,6 +24,8 @@
     "demo:sweep": "node scripts/demo-tools.mjs sweep",
     "demo:align": "node scripts/demo-tools.mjs align",
     "bench": "tsx packages/benchmark/src/main.ts",
+    "board": "node scripts/agents/board.mjs",
+    "board:dispatch": "node scripts/agents/dispatch.mjs",
     "pack:packages": "node scripts/pack.js"
   },
   "devDependencies": {
