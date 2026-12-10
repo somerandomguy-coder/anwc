@@ -6,6 +6,13 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-12-11 — T6: `anwc contract learn|check` merged into `tools2/integration`
+
+- **Built:** LayoutContract 0.1 ([PROTOCOL §19](PROTOCOL.md)): `anwc contract learn URL --output FILE` infers geometric relations that hold at every measured width; `anwc contract check URL FILE` reports broken relations with width ranges (bisection via `packages/cli/src/sweep-range.ts`). `packages/cli/src/contract.ts`, `packages/protocol/src/contract.ts` and `contract-text.ts`; tools-lab `band-clip` with `demo:contract` / `demo:tools` step 6.
+- **Integration:** Rebasing `tools2/t6-contract` (`9702afd`) onto `tools2/integration` at `6e0c3d1` replayed only the contract commit (`cb5b7de`); conflicts in `AGENTS.md`, `PROTOCOL.md`, `output.ts` and `demo-tools.mjs` kept T0–T4 commands plus contract; `ENVELOPE_COMMANDS` includes `capacity`, `try` and `contract`.
+- **Commands (Windows 11, PowerShell, worktree `.worktrees/tools2-t6`, after rebase):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/contract.test.ts` → exit 0 (6 tests); `npx playwright test tests/browser/contract.spec.ts` → exit 0 (2 passed, ~23 s).
+- **Not verified:** `npm run test:integration`; real-app run; relation-level oracle beyond the band-clip seeded case.
+
 ## 2026-12-11 — T4: `sweep --axis scroll|text-scale` (worktree `.worktrees/tools2-t4`)
 
 - **Built:** Sweep 0.2 ([PROTOCOL §13](PROTOCOL.md)): `--axis scroll` sweeps document `scrollY` at a fixed viewport (pointer findings and `OUTSIDE_VIEWPORT` only); `--axis text-scale` sweeps root `font-size` percent on `html` (default 100–300%). Grid/bisection helpers live in `packages/cli/src/sweep-range.ts` (axis position in `WidthObservation.width`). Seeded tools-lab `?case=sticky` and `?case=text-scale` with healthy controls; `demo:tools` steps 2b and 2c.
