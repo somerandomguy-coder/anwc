@@ -1,6 +1,6 @@
 # Tools round 2: ANWC runs experiments on the page
 
-Written 2026-12-11. A plan, not a status: nothing here is built. [STATUS](STATUS.md) stays the source of truth for what works. Cards follow the rules of [PHASE_4 §0](PHASE_4.md) and the definition of done in [AGENTS.md](../AGENTS.md).
+Written 2026-12-11. A plan, not a status. T0–T4 were then built on local branches; the review, fix list and plan through 0.2 are in [plans/tools-round-2-review.md](plans/tools-round-2-review.md). [STATUS](STATUS.md) stays the source of truth for what works. Cards follow the rules of [PHASE_4 §0](PHASE_4.md) and the definition of done in [AGENTS.md](../AGENTS.md).
 
 ## The idea in one line
 
