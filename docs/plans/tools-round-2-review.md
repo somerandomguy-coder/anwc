@@ -48,7 +48,7 @@ These are the reviewer's defaults. The maintainer can overrule any of them by ed
 7. **Numbers in docs** come from a command recorded in HISTORY with its exit code. Example outputs that are not measured are labelled illustrative.
 8. **Contract versions.** New result shapes start at `0.1` (Trial, Blame, Capacity, Try). `Sweep` goes to `0.2` with T4, and readers of `0.1` keep working. PROTOCOL section numbers on `main` after integration: §15 Trial, §16 Blame, §17 Capacity, §18 Try, §19 LayoutContract (T6). Renumber as needed in the merge; nothing outside the repo depends on them yet.
 9. **Exit codes** follow `explain` and `align`: 0 for data, 1 for a structured error or a failed `--fail-on` gate, 2 for usage, 3 for incomplete evidence. Disturbed or unrestored trials make a result incomplete (3), never clean.
-10. **What needs the maintainer:** publishing to npm, tagging a release, changing CI settings or secrets, running the paired study (P17) with real subjects, and any claim of agent benefit. Everything else in this document an agent may do and push.
+10. **What needs the maintainer:** npm publish (0.2 stays tarball-only per decision above), tagging a release, changing CI settings or secrets, running the paired study (P17) with real subjects, and any claim of agent benefit. Everything else in this document an agent may do and push.
 
 ## 3. How every agent works here
 
@@ -170,10 +170,11 @@ The order is chosen so that each step produces evidence the next one needs. Each
 | **M4. Proof** | P17, the paired study, with conditions `ordinary` vs `anwc-assisted` and the tools round 2 tools enabled | Results recorded under [EVALUATOR_SETUP](../EVALUATOR_SETUP.md). Only then may any doc claim an agent benefit. **The maintainer runs it.** |
 | **M5. Reach** | 0.2 public on npm, then Next.js or other frameworks, only if M4 shows a benefit | The maintainer's decision. |
 
-**Maintainer decisions still open** (asked once here; agents do not block on them, because nothing before M2 needs them):
-- P07 (MCP server) and P08 (watch loop) are marked *(founder)* in PHASE_4. Starting M2 and M3 needs a yes on each.
-- P17 needs subjects, a budget and a date.
-- Whether 0.2 is published to npm, or stays as packed tarballs like 0.1.
+**Maintainer decisions (2026-12-11, binding for agents):**
+- **P07 MCP server:** **yes** — proceed with M2 after M1 (PHASE_4 P07; CLI-derived MCP, skill-aligned).
+- **P08 watch loop:** **yes** — proceed with M3 after M2 (hot-reload re-run, `try` as pre-edit check).
+- **P17 paired study:** still needs subjects, budget and date; **maintainer runs it**; no agent-benefit claims until then.
+- **0.2 distribution:** **packed tarballs only** (same as 0.1); **no npm publish** for 0.2 unless the maintainer edits this line. R1 stops at `pack:packages` + consumer test.
 
 Ideas parked for round 3, with the reason each waits:
 - **State explorer** (discover menus and dialogs, run the rules in each). Large, and it needs M3's loop to be useful.

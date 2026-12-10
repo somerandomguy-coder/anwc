@@ -15,3 +15,4 @@ traces/
 .env.local
 coverage/
 *.tsbuildinfo
+.worktrees/

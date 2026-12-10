@@ -1,6 +1,17 @@
 # Tools round 2 — parallel swarm (2026-12-11)
 
-Plan source: [TOOLS_ROUND_2.md](../TOOLS_ROUND_2.md). **Review, fix list and standing decisions (2026-12-11): [tools-round-2-review.md](tools-round-2-review.md). Read it before taking any task.** Coordinator on `main`; implementation in isolated worktrees.
+Plan source: [TOOLS_ROUND_2.md](../TOOLS_ROUND_2.md). **Review plan (binding): [tools-round-2-review.md](tools-round-2-review.md).** Coordinator on `main`; active integration branch `tools2/integration` in `.worktrees/tools2-i1`.
+
+## Post-review tasks (2026-12-11)
+
+| ID | Branch / worktree | State | Notes |
+| --- | --- | --- | --- |
+| W0 | `tools2/w0-ports` | **Done** (`23e32e9`) | `ANWC_*_PORT`, `tests/browser/ports.ts`, literal grep test |
+| I1 | `tools2/integration` / `.worktrees/tools2-i1` | **Running** | Merge T0→T4 per review §I1 |
+| V1–V4 | card branches → integration | Queued | After I1 |
+| V5, T5, T6, R1 | — | Queued | Per review §4 |
+
+**Maintainer (2026-12-11):** P07 MCP **yes**, P08 watch **yes**, 0.2 **tarball-only** (no npm publish).
 
 ## Merge order
 
