@@ -37,6 +37,7 @@ import { CliError, commandName, errorEnvelope, exitCodeForError, successEnvelope
 import { explainExitCode, explainUrl, formatExplainText, parseExplainArguments } from './explain.js';
 import { formatSweepText, parseSweepArguments, sweepExitCode, sweepUrl } from './sweep.js';
 import { alignExitCode, alignUrl, formatAlignText, parseAlignArguments } from './align.js';
+import { capacityExitCode, capacityUrl, formatCapacityText, parseCapacityArguments } from './capacity.js';
 
 export type CliIo = { stdout(message: string): void; stderr(message: string): void };
 
@@ -721,6 +722,19 @@ export async function run(arguments_: string[], io: CliIo = { stdout: (message) 
       else if (format === 'json') printEnvelope(successEnvelope('sweep', result), 2);
       else io.stdout(text);
       return sweepExitCode(result, failOn);
+    }
+
+    if (command === 'capacity') {
+      const capacityOptions = parseCapacityArguments(arguments_);
+      const result = await capacityUrl(capacityOptions);
+      const { format, output } = capacityOptions.inspect;
+      const text = format === 'json' ? `${JSON.stringify(result, null, 2)}
+` : `${formatCapacityText(result)}
+`;
+      if (output) await writeOutput(output, text);
+      else if (format === 'json') printEnvelope(successEnvelope('capacity', result), 2);
+      else io.stdout(text);
+      return capacityExitCode(result);
     }
 
     const request = parseInspectArguments(arguments_);

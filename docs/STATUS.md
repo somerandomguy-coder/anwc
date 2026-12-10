@@ -25,6 +25,8 @@ ANWC is a development-only verifier for React/Vite UIs. A Vite plugin stamps eac
 | Tools demo | `npm run demo:tools` | `explain`, `sweep` and `align` on the seeded tools lab next to healthy controls. |
 | Evaluator | `npm run bench` | Fixture pairs, subject export, grading and practice ledger for a future paired agent study ([EVALUATOR_SETUP](EVALUATOR_SETUP.md)). |
 
+**2026-12-11, `anwc capacity` (tools round 2, T2 on T0).** `anwc capacity URL` discovers text and `.map()` list slots, then at each width binary-searches how many characters (repeating the slot’s own words) or cloned list items fit before a scoped finding appears, with N clean and N+1 not ([PROTOCOL §17](PROTOCOL.md)). Trials use `TrialRunner` from the intervention engine ([§15](PROTOCOL.md)). Seeded case `examples/tools-lab/?case=capacity` with `?len=` and `?items=` for the React oracle (`?case=blame` reserved for T1); `npm run demo:capacity`. Not verified: real-app run or full item-capacity oracle.
+
 ## Evidence
 
 - CI on every push to `main`: Windows and Ubuntu 24.04, Node 20 and 22, typecheck, build, package audit, unit tests, browser tests, and both demos.

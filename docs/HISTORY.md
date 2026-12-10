@@ -6,6 +6,12 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-12-11 — T2 `anwc capacity` on T0 (branch `tools2/t2-capacity`)
+
+- **Built:** `anwc capacity` (Capacity 0.1, [PROTOCOL §17](PROTOCOL.md)), rebased onto `tools2/t0-intervention-engine`; trials use `TrialRunner` / `runTrial` from [PROTOCOL §15](PROTOCOL.md). Tools-lab keeps `?case=capacity` with `?len=` / `?items=` alongside the T1 `?case=blame` stub; `npm run demo:capacity`.
+- **Commands (worktree, PowerShell):** recorded at hand-back after rebase.
+- **Not verified:** real-app run, full item-capacity oracle, `npm run test:integration`.
+
 ## 2026-12-11 — T0 intervention engine
 
 - **Branch:** `tools2/t0-intervention-engine` (worktree `.worktrees/tools2-t0`). Own: `remeasure`, `intervene` protocol/CLI helpers, unit and browser tests; [PROTOCOL §15](PROTOCOL.md) Trial 0.1.
