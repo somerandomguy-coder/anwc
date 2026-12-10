@@ -69,7 +69,7 @@ test.describe('anwc sweep', () => {
 
   test('sticky header: pointer block band on scrollY, confirmed by fresh load at each edge', async () => {
     test.setTimeout(180_000);
-    const stickyUrl = 'http://127.0.0.1:4178/?case=sticky';
+    const stickyUrl = `${labOrigin()}/?case=sticky`;
     const result = sweepResultSchema.parse(await sweepUrl(parseSweepArguments(['sweep', stickyUrl, '--axis', 'scroll', '--width', '390', '--height', '700', '--step', '48'])));
     expect(result.axis).toBe('scroll');
     expect(result.summary.evidenceComplete).toBe(true);
@@ -92,7 +92,7 @@ test.describe('anwc sweep', () => {
 
   test('sticky healthy control: no pointer findings on scroll axis', async () => {
     test.setTimeout(120_000);
-    const result = await sweepUrl(parseSweepArguments(['sweep', 'http://127.0.0.1:4178/?case=sticky&variant=healthy', '--axis', 'scroll', '--width', '390', '--height', '700']));
+    const result = await sweepUrl(parseSweepArguments(['sweep', `${labOrigin()}/?case=sticky&variant=healthy`, '--axis', 'scroll', '--width', '390', '--height', '700']));
     const pointer = result.findings.filter((finding) => finding.code === 'POINTER_BLOCKED_AT_SAMPLES' || finding.code === 'POINTER_PARTIALLY_BLOCKED');
     expect(pointer).toEqual([]);
     expect(result.summary.evidenceComplete).toBe(true);
@@ -100,7 +100,7 @@ test.describe('anwc sweep', () => {
 
   test('text-scale: TEXT_CLIPPED range in percent, confirmed by fresh root font-size style', async () => {
     test.setTimeout(180_000);
-    const scaleUrl = 'http://127.0.0.1:4178/?case=text-scale';
+    const scaleUrl = `${labOrigin()}/?case=text-scale`;
     const result = sweepResultSchema.parse(await sweepUrl(parseSweepArguments(['sweep', scaleUrl, '--axis', 'text-scale', '--width', '360', '--height', '700', '--from', '100', '--to', '200', '--step', '8'])));
     expect(result.axis).toBe('text-scale');
     expect(result.summary.evidenceComplete).toBe(true);
@@ -121,7 +121,7 @@ test.describe('anwc sweep', () => {
 
   test('text-scale healthy control: no findings across the sweep', async () => {
     test.setTimeout(120_000);
-    const result = await sweepUrl(parseSweepArguments(['sweep', 'http://127.0.0.1:4178/?case=text-scale&variant=healthy', '--axis', 'text-scale', '--from', '100', '--to', '200']));
+    const result = await sweepUrl(parseSweepArguments(['sweep', `${labOrigin()}/?case=text-scale&variant=healthy`, '--axis', 'text-scale', '--from', '100', '--to', '200']));
     expect(result.findings).toEqual([]);
     expect(result.summary.evidenceComplete).toBe(true);
   });

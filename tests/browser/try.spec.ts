@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { parseTryArguments, tryExitCode, tryUrl } from '../../packages/cli/src/try.js';
 import { tryResultSchema } from '../../packages/protocol/src/index.js';
+import { labOrigin } from './ports.ts';
 
-const url = 'http://127.0.0.1:4178/?case=band-clip';
+const url = `${labOrigin()}/?case=band-clip`;
 
 test.describe('anwc try', () => {
   test('band-clip fixes: nowrap vs overflow visible', async () => {

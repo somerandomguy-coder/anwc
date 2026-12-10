@@ -4,9 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { capacityExitCode, capacityUrl, parseCapacityArguments } from '../../packages/cli/src/capacity.js';
 import { inspectExitCode, parseArguments } from '../../packages/cli/src/index.js';
 import { inspectInBrowser, launchInspectBrowser } from '../../packages/cli/src/page-session.js';
+import { labOrigin } from './ports.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const lab = 'http://127.0.0.1:4178/?case=capacity';
+const lab = `${labOrigin()}/?case=capacity`;
 const widths = [390, 768];
 
 test.describe('anwc capacity', () => {
