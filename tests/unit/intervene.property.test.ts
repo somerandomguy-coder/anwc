@@ -1,24 +1,22 @@
-import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { measurementsEqual, observationsEqual } from '../../packages/cli/src/intervene.js';
-import type { Measurement } from '../../packages/protocol/src/index.js';
+import type { CDPSession, Page } from 'playwright';
+import { TrialRunner, type InterventionSession } from '../../packages/cli/src/intervene.js';
 import { validRawCaptureFixture } from '../../packages/protocol/test/fixtures.js';
 
-function cloneMeasurement(node: Measurement, label: string): Measurement {
-  return { ...structuredClone(node), label };
-}
-
-describe('intervene property', () => {
-  test('observationsEqual agrees with identical restored measurements on fixture nodes', () => {
-    const capture = structuredClone(validRawCaptureFixture);
-    const nodes = capture.nodes.slice(0, 3);
-    fc.assert(fc.property(fc.array(fc.string({ maxLength: 20 }), { minLength: 3, maxLength: 3 }), (labels) => {
-      const before = nodes;
-      const perturbed = nodes.map((node, index) => cloneMeasurement(node, labels[index]!));
-      const restored = nodes;
-      expect(measurementsEqual(before, restored)).toBe(true);
-      expect(measurementsEqual(perturbed, restored)).toBe(false);
-      expect(observationsEqual({ nodes: before, findings: [] }, { nodes: restored, findings: [] })).toBe(true);
-    }));
+describe('intervene restore chain', () => {
+  test('later trials are unknown once the restore chain broke', async () => {
+    const baseline = validRawCaptureFixture;
+    const session = {
+      page: { evaluate: async () => undefined } as unknown as Page,
+      cdp: {} as CDPSession,
+      rollback: { styles: [], classes: [], text: [], clones: [], declarations: [] }
+    } satisfies InterventionSession;
+    const runner = new TrialRunner(session.page, baseline, session);
+    const nodeId = baseline.nodes[0]!.nodeId;
+    (runner as TrialRunner & { restoreChainBroken: boolean }).restoreChainBroken = true;
+    const trial = await runner.run([nodeId], { kind: 'style-set', nodeId, declarations: { width: '1px' } });
+    expect(trial.status).toBe('unknown');
+    expect(trial.restoreVerified).toBeNull();
+    expect(trial.limitations[0]).toContain('restore');
   });
 });

@@ -6,6 +6,13 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-12-11 — V4: intervene restore property and remeasure budget (branch `tools2/v4-intervene-property`)
+
+- **Replaced** the unit-only `intervene.property` fixture check (D3) with a fast-check browser property over tools-lab and shop healthy cases (`style-set`, `class-off`, `clone-instances`, `declaration-off` plus isolated `text-set`), asserting `restoreVerified` and before/after equality; unit test guards the restore chain `unknown` path when the chain is already broken.
+- **Remeasure budget:** 50 scoped nodes on tools-lab (`ANWC_REMEASURE_50_NODES_MS=4.80` best of 5 samples on this machine); gate fails above 50 ms.
+- **Commands (Windows 11, PowerShell, worktree `.worktrees/tools2-v4`, `ANWC_*_PORT` 5373–5378, `CI=1`):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/intervene.test.ts tests/unit/intervene.property.test.ts` → exit 0, 5/5; `npx playwright test tests/browser/intervene.spec.ts tests/browser/intervene.property.spec.ts --workers=1` → exit 0, 7/7 (~25 s).
+- **Not verified:** full `npm run test:integration`; soak at `ANWC_PROPERTY_SCALE>1`; real-app runs.
+
 ## 2026-12-11 — T4: `sweep --axis scroll|text-scale` (worktree `.worktrees/tools2-t4`)
 
 - **Built:** Sweep 0.2 ([PROTOCOL §13](PROTOCOL.md)): `--axis scroll` sweeps document `scrollY` at a fixed viewport (pointer findings and `OUTSIDE_VIEWPORT` only); `--axis text-scale` sweeps root `font-size` percent on `html` (default 100–300%). Grid/bisection helpers live in `packages/cli/src/sweep-range.ts` (axis position in `WidthObservation.width`). Seeded tools-lab `?case=sticky` and `?case=text-scale` with healthy controls; `demo:tools` steps 2b and 2c.
