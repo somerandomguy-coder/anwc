@@ -595,3 +595,28 @@ type AlignResult = {
 ```
 
 A near-miss is a measured offset plus an inference that it was meant to be zero; ANWC does not know the design. Siblings only, one viewport and one state, layout boxes and text-line boxes rather than painted pixels. Exit 0, or 3 when the capture was incomplete or unsettled.
+
+## 15. Scoped interventions: Trial 0.1
+
+Shared engine for `blame`, `capacity` and `try` (not a user-facing command yet). One intervention applies a throwaway change, re-measures a scoped node set with the same rules as `capture`, restores, and records whether the page returned to the before state. Executable schema: `packages/protocol/src/intervene.ts`. Runtime: `remeasure` in `packages/runtime/src/remeasure.ts` (also on `window.__ANWC__.explain`). Orchestration: `packages/cli/src/intervene.ts`.
+
+- **Interventions.** `declaration-off` (CDP `CSS.setStyleTexts`), `class-off` (every `data-anwc-site` instance), `style-set` (inline `!important`), `text-set`, `clone-instances` (append N clones after the last sibling of a site).
+- **Observations.** `before`, optional `after`, optional `restored`: each is `{ nodes, findings }` where findings are from `diagnose` on the scoped nodes only.
+- **Restore proof.** `restoreVerified` is false when geometry or findings after restore differ from `before`; that run marks later trials `unknown`.
+- **React safety.** `disturbed` when a `MutationObserver` sees the framework undo a DOM change during the trial (class and structural mutations; inline `style` from `style-set` is ignored).
+
+```ts
+type Trial = {
+  schemaVersion: '0.1';
+  intervention: { kind: 'declaration-off' | 'class-off' | 'style-set' | 'text-set' | 'clone-instances'; /* … */ };
+  nodeIds: string[];
+  before: { nodes: Measurement[]; findings: Finding[] };
+  after: { nodes: Measurement[]; findings: Finding[] } | null;
+  restored: { nodes: Measurement[]; findings: Finding[] } | null;
+  restoreVerified: boolean | null;
+  disturbed: boolean;
+  status: 'measured' | 'disturbed' | 'restore-failed' | 'unknown' | 'apply-failed';
+  timingsMs: { before: number; apply: number; after: number; restore: number; verify: number; total: number };
+  limitations: string[];
+};
+```

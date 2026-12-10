@@ -3,6 +3,7 @@ import { observeAncestorClip } from './clipping.js';
 import { observePointer } from './hit-test.js';
 import { observeText } from './text.js';
 import { modelOcclusion, type ContextReason, type SideModel } from './stacking.js';
+import { expandRemeasureScope, remeasure, wireRemeasure } from './remeasure.js';
 export { modelOcclusion, stackingContextReasons, zIndexApplies, inTopLayer } from './stacking.js';
 export type { OcclusionModel, OcclusionResult, PaintLayer, DecidedBy, ContextReason, SideModel } from './stacking.js';
 
@@ -35,7 +36,7 @@ function identifier(prefix: string): string {
   return `${prefix}_${random}`;
 }
 
-function stateFor(document: Document): RuntimeState {
+export function stateFor(document: Document): RuntimeState {
   const existing = states.get(document);
   if (existing) return existing;
   const next: RuntimeState = {
@@ -174,7 +175,7 @@ function discoverElements(document: Document): Element[] {
   return [...document.querySelectorAll('*')].filter((element) => !nonInspectableTags.has(element.tagName.toLowerCase()) && !element.hasAttribute('data-anwc-internal'));
 }
 
-function measure(element: Element, selected: Set<Element>, state: RuntimeState, textLimit: number, maxSamplesPerNode: number): Measurement {
+export function measure(element: Element, selected: Set<Element>, state: RuntimeState, textLimit: number, maxSamplesPerNode: number): Measurement {
   const rect = element.getBoundingClientRect();
   const hasBox = element.getClientRects().length > 0;
   const box = hasBox ? toRect(rect) : null;
@@ -512,4 +513,17 @@ export function centringIntent(ids: string[]): Array<[string, { horizontal: stri
 }
 
 /** Exposed as `window.__ANWC__.explain` by the Vite plugin and the runtime-only bundle. */
-export const explainApi = { elementForNodeId, centringIntent, explainOcclusion, hitTestNode, probeStyles, computedValues, describeNode: (id: string) => { const element = elementForNodeId(id); return element ? describeElement(element) : null; } };
+export const explainApi = {
+  elementForNodeId, centringIntent, explainOcclusion, hitTestNode, probeStyles, computedValues, remeasure, expandRemeasureScope,
+  describeNode: (id: string) => { const element = elementForNodeId(id); return element ? describeElement(element) : null; }
+};
+
+/** Every element that already has a capture-scoped node id in this document. */
+export function elementsWithNodeIds(): Element[] {
+  const state = stateFor(document);
+  return [...document.querySelectorAll('*')].filter((element) => state.ids.has(element));
+}
+
+wireRemeasure({ measure, stateFor, elementForNodeId, elementsWithNodeIds });
+
+export { remeasure, expandRemeasureScope, wireRemeasure, type RemeasureOptions, type RemeasureResult } from './remeasure.js';
