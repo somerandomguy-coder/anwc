@@ -6,6 +6,13 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-12-11 — V2 capacity oracle (branch `tools2/v2-capacity-oracle`, worktree `.worktrees/tools2-v2`)
+
+- **Oracle:** tools-lab `?case=capacity` browser checks `?len=N` / `?items=N` clean and reported code at N+1 for the CTA and feature list at 390 px and 768 px; `capacity-nonmono` headline slot for non-monotonic behaviour (coarse valley detection unit-tested; lab CSS is monotonic at those widths so CLI reports `known` there).
+- **Disturbed:** 0% (0 disturbed trials across per-slot capacity runs for `plan-name`, `capacity-nonmono`, `capacity-cta`, `capacity-feature`).
+- **Commands (Windows 11, PowerShell, Node 24, `ANWC_LAB_PORT=4278`):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/capacity.test.ts` → exit 0 (7 tests); `npx playwright test tests/browser/capacity.spec.ts --workers=1` → exit 0 (5 tests).
+- **Engine fixes:** item-capacity baseline without `clone-instances` count 0; scoped `HORIZONTAL_OVERFLOW` / clip findings on list slots; extended text coarse scan after the first finding.
+
 ## 2026-12-11 — T4: `sweep --axis scroll|text-scale` (worktree `.worktrees/tools2-t4`)
 
 - **Built:** Sweep 0.2 ([PROTOCOL §13](PROTOCOL.md)): `--axis scroll` sweeps document `scrollY` at a fixed viewport (pointer findings and `OUTSIDE_VIEWPORT` only); `--axis text-scale` sweeps root `font-size` percent on `html` (default 100–300%). Grid/bisection helpers live in `packages/cli/src/sweep-range.ts` (axis position in `WidthObservation.width`). Seeded tools-lab `?case=sticky` and `?case=text-scale` with healthy controls; `demo:tools` steps 2b and 2c.

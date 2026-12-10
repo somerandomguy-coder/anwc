@@ -73,6 +73,7 @@ describe('scope and monotonicity helpers', () => {
   test('detects non-monotonic coarse scans', () => {
     expect(hasFindingAtLength([{ length: 10, finding: false }, { length: 20, finding: true }, { length: 30, finding: false }])).toBe(true);
     expect(hasFindingAtLength([{ length: 10, finding: false }, { length: 20, finding: true }])).toBe(false);
+    expect(hasFindingAtLength([{ length: 12, finding: false }, { length: 64, finding: true }, { length: 128, finding: false }])).toBe(true);
   });
 
   test('firstScopedFinding respects scope', () => {
