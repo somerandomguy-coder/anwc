@@ -223,7 +223,7 @@ describe('P15 doc drift', () => {
   const repo = realRepo();
 
   test('the CLI model sees every command and its parser flags', () => {
-    expect([...repo.cli.commands].sort()).toEqual(['align', 'check', 'diff', 'doctor', 'explain', 'inspect', 'report', 'studio', 'sweep']);
+    expect([...repo.cli.commands].sort()).toEqual(['align', 'blame', 'check', 'diff', 'doctor', 'explain', 'inspect', 'report', 'studio', 'sweep']);
     for (const command of repo.cli.commands) expect(repo.cli.regions.get(command), command).toBeTruthy();
     expect(flagsIn(repo.cli.regions.get('inspect')!)).toContain('--viewport');
     expect(flagsIn(repo.cli.regions.get('report')!)).toContain('--query');

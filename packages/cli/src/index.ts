@@ -37,6 +37,7 @@ import { CliError, commandName, errorEnvelope, exitCodeForError, successEnvelope
 import { explainExitCode, explainUrl, formatExplainText, parseExplainArguments } from './explain.js';
 import { formatSweepText, parseSweepArguments, sweepExitCode, sweepUrl } from './sweep.js';
 import { alignExitCode, alignUrl, formatAlignText, parseAlignArguments } from './align.js';
+import { blameExitCode, blameUrl, formatBlameText, parseBlameArguments } from './blame.js';
 
 export type CliIo = { stdout(message: string): void; stderr(message: string): void };
 
@@ -710,6 +711,17 @@ export async function run(arguments_: string[], io: CliIo = { stdout: (message) 
       return alignExitCode(result);
     }
 
+    if (command === 'blame') {
+      const blameOptions = parseBlameArguments(arguments_);
+      const result = await blameUrl(blameOptions);
+      const { format, output } = blameOptions.inspect;
+      const text = format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : `${formatBlameText(result)}\n`;
+      if (output) await writeOutput(output, text);
+      else if (format === 'json') printEnvelope(successEnvelope('blame', result), 2);
+      else io.stdout(text);
+      return blameExitCode(result);
+    }
+
     if (command === 'sweep') {
       const sweepOptions = parseSweepArguments(arguments_);
       const result = await sweepUrl(sweepOptions);
@@ -772,3 +784,4 @@ export { CliError, errorEnvelope, successEnvelope, retryFor, exitCodeForError } 
 export * from './explain.js';
 export * from './sweep.js';
 export * from './align.js';
+export * from './blame.js';

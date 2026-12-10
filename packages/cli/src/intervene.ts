@@ -71,6 +71,14 @@ export function observationsEqual(left: TrialObservation, right: TrialObservatio
   return measurementsEqual(left.nodes, right.nodes) && findingsEqual(left.findings, right.findings);
 }
 
+/** tsx/esbuild injects `__name` into serialized page functions; define it in the page before any evaluate from Node. */
+async function ensurePageEvaluateShim(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const globalWithName = globalThis as typeof globalThis & { __name?: (target: unknown, _value: string) => unknown };
+    if (!globalWithName.__name) globalWithName.__name = (target) => target;
+  });
+}
+
 async function frames(page: Page, count: number): Promise<void> {
   await page.evaluate(async (frameCount) => {
     for (let index = 0; index < frameCount; index += 1) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -107,7 +115,7 @@ export async function remeasureOnPage(page: Page, nodeIds: string[], options: Re
   }, { nodeIds, options });
 }
 
-export type ReactWatch = { disturbed: () => Promise<boolean>; stop: () => Promise<void> };
+export type ReactWatch = { disturbed: () => Promise<boolean>; clear: () => Promise<void>; stop: () => Promise<void> };
 
 export type ReactWatchOptions = { rootSelector?: string; ignoreStyle?: boolean; ignoreChildList?: boolean };
 
@@ -130,6 +138,7 @@ export async function startReactWatch(page: Page, options: ReactWatchOptions = {
     observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true });
     return {
       getDisturbed: () => disturbed,
+      clearDisturbed: () => { disturbed = false; },
       stop: () => observer.disconnect()
     };
   }, {
@@ -139,6 +148,7 @@ export async function startReactWatch(page: Page, options: ReactWatchOptions = {
   });
   return {
     disturbed: async () => await handle.evaluate((state) => state.getDisturbed()),
+    clear: async () => { await handle.evaluate((state) => state.clearDisturbed()); },
     stop: async () => {
       await handle.evaluate((state) => state.stop());
       await handle.dispose();
@@ -340,6 +350,7 @@ export type TrialRunOptions = {
 };
 
 export async function runTrial(options: TrialRunOptions): Promise<Trial> {
+  await ensurePageEvaluateShim(options.page);
   const session = options.session ?? await openInterventionSession(options.page);
   const ownsSession = !options.session;
   const limitations: string[] = [];
@@ -373,11 +384,13 @@ export async function runTrial(options: TrialRunOptions): Promise<Trial> {
       });
     }
     timings.apply = Math.round(performance.now() - applyStart);
+    await watch.clear();
 
     const afterStart = performance.now();
     const afterMeasure = await remeasureOnPage(options.page, options.nodeIds, options.remeasureOptions);
     after = observationFromNodes(options.baseline, afterMeasure.nodes);
     timings.after = Math.round(performance.now() - afterStart);
+    await frames(options.page, 4);
     disturbed = await watch.disturbed();
     await watch.stop();
 

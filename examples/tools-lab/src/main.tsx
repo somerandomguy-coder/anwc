@@ -6,7 +6,7 @@ import './styles.css';
  * Seeded cases for the explain, sweep and align tools. Each case has a broken variant with one
  * planted defect and a healthy control that differs only in that defect.
  */
-const caseIds = ['stacking-trap', 'band-clip', 'near-miss'] as const;
+const caseIds = ['stacking-trap', 'band-clip', 'near-miss', 'blame'] as const;
 type CaseId = typeof caseIds[number];
 
 function StackingTrap({ broken, onPay }: { broken: boolean; onPay: () => void }) {
@@ -29,6 +29,14 @@ function BandClip({ broken, onPick }: { broken: boolean; onPick: (plan: string) 
       <button data-anwc-key={`${tier.toLowerCase()}-annual`} data-anwc-expect={tier === 'Team' ? 'interactive' : undefined} onClick={() => onPick(tier)}>Start the annual {tier} plan</button>
     </article>)}
   </section>;
+}
+
+function BlameCard({ broken, onPick }: { broken: boolean; onPick: () => void }) {
+  return <article className={`blame-card ${broken ? 'blame-broken' : ''}`}>
+    <h2>Pro</h2>
+    <p>One price, annual billing.</p>
+    <button data-anwc-key="pro-annual" data-anwc-expect="interactive" className={broken ? 'nowrap-util' : ''} onClick={onPick}>Start the annual Pro plan</button>
+  </article>;
 }
 
 function NearMiss({ broken, allowPrice }: { broken: boolean; allowPrice: boolean }) {
@@ -59,6 +67,7 @@ function App() {
     {caseId === 'stacking-trap' && <StackingTrap broken={broken} onPay={() => setStatus('Payment started')} />}
     {caseId === 'band-clip' && <BandClip broken={broken} onPick={(plan) => setStatus(`${plan} plan chosen`)} />}
     {caseId === 'near-miss' && <NearMiss broken={broken} allowPrice={search.get('allow') === 'price'} />}
+    {caseId === 'blame' && <BlameCard broken={broken} onPick={() => setStatus('Pro plan chosen')} />}
     <p id="status" role="status">{status}</p>
   </main>;
 }

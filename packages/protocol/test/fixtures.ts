@@ -4,7 +4,7 @@ const known = <T>(value: T) => ({ status: 'known' as const, value, method: 'fixt
 const unknown = (limitations: string[]) => ({ status: 'unknown' as const, value: null, method: 'fixture', limitations });
 const box = { x: 0, y: 0, width: 120, height: 40 };
 
-function node(overrides: Partial<RawCapture['nodes'][number]>): RawCapture['nodes'][number] {
+export function node(overrides: Partial<RawCapture['nodes'][number]>): RawCapture['nodes'][number] {
   return {
     nodeId: 'n-default', siteId: null, source: null, parentNodeId: 'n-root', tag: 'div', semanticKey: null, role: null,
     label: '', labelMethod: 'none', textTruncated: false, box,
