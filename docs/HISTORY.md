@@ -6,6 +6,12 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-12-11 — T3 `anwc try` on T0 (worktree `tools2/t3-try`)
+
+- **Built:** Try 0.1 ([PROTOCOL §18](PROTOCOL.md)) rebased onto `tools2/t0-intervention-engine`; predict-mode `class-off` and `css-off` use `packages/cli/src/intervene.ts` (`add-css`, `css:` and `class-on` stay try-local). `packages/protocol/src/try.ts`, shared range helpers in `packages/cli/src/sweep-range.ts`, `demo:try` on tools-lab `band-clip`, envelope command `try`.
+- **Commands (Windows 11, PowerShell, worktree):** recorded after rebase in this entry's verification pass.
+- **Not verified:** disposable-copy oracle sweep vs try range agreement; `npm run test:integration`; paired-agent cost claims.
+
 ## 2026-12-11 — T0 intervention engine
 
 - **Branch:** `tools2/t0-intervention-engine` (worktree `.worktrees/tools2-t0`). Own: `remeasure`, `intervene` protocol/CLI helpers, unit and browser tests; [PROTOCOL §15](PROTOCOL.md) Trial 0.1.

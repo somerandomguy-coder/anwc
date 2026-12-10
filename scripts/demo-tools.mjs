@@ -14,7 +14,7 @@ import { createServer } from 'vite';
 const root = resolve(import.meta.dirname, '..');
 const app = join(root, 'examples', 'tools-lab');
 const step = process.argv.includes('--step');
-const which = process.argv.slice(2).find((arg) => ['explain', 'sweep', 'align', 'all'].includes(arg)) ?? 'all';
+const which = process.argv.slice(2).find((arg) => ['explain', 'sweep', 'align', 'try', 'all'].includes(arg)) ?? 'all';
 
 function anwc(...args) {
   return new Promise((resolveRun, reject) => {
@@ -80,6 +80,18 @@ try {
     const healthy = await json('sweep', `${url}&variant=healthy`, '--from', '480', '--to', '1100');
     console.log(`\nHealthy control: ${healthy.summary.findings} findings across ${healthy.summary.captures} widths.`);
     expect(healthy.summary.findings === 0, 'sweep: the healthy control has findings');
+  }
+
+  if (which === 'try' || which === 'all') {
+    await heading('4. try: what would each fix do across widths?');
+    const url = `${base}/?case=band-clip`;
+  const nowrap = await json('try', url, '--edit', 'css:"examples/tools-lab/src/styles.css:28 white-space: normal"', '--from', '480', '--to', '1100');
+    const overflow = await json('try', url, '--edit', 'css:"examples/tools-lab/src/styles.css:27 overflow: visible"', '--from', '480', '--to', '1100');
+    const nowrapClip = nowrap.resolved.find((entry) => entry.code === 'CLIPPED_BY_ANCESTOR');
+    expect(nowrapClip, 'try: nowrap fix should resolve the clip').toBeTruthy();
+    expect(nowrap.introduced.length, 'try: nowrap fix should introduce nothing').toBe(0);
+    expect(overflow.introduced.some((entry) => entry.code === 'HORIZONTAL_OVERFLOW'), 'try: overflow visible should introduce horizontal overflow').toBe(true);
+    console.log(`nowrap fix: ${nowrap.summary.resolved} resolved, ${nowrap.summary.introduced} introduced; overflow visible: ${overflow.summary.introduced} introduced.`);
   }
 
   if (which === 'align' || which === 'all') {

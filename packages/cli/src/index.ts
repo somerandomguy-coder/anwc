@@ -37,6 +37,7 @@ import { CliError, commandName, errorEnvelope, exitCodeForError, successEnvelope
 import { explainExitCode, explainUrl, formatExplainText, parseExplainArguments } from './explain.js';
 import { formatSweepText, parseSweepArguments, sweepExitCode, sweepUrl } from './sweep.js';
 import { alignExitCode, alignUrl, formatAlignText, parseAlignArguments } from './align.js';
+import { formatTryText, parseTryArguments, tryExitCode, tryUrl } from './try.js';
 
 export type CliIo = { stdout(message: string): void; stderr(message: string): void };
 
@@ -721,6 +722,17 @@ export async function run(arguments_: string[], io: CliIo = { stdout: (message) 
       else if (format === 'json') printEnvelope(successEnvelope('sweep', result), 2);
       else io.stdout(text);
       return sweepExitCode(result, failOn);
+    }
+
+    if (command === 'try') {
+      const tryOptions = parseTryArguments(arguments_);
+      const result = await tryUrl(tryOptions);
+      const { format, output } = tryOptions.inspect;
+      const text = format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : `${formatTryText(result)}\n`;
+      if (output) await writeOutput(output, text);
+      else if (format === 'json') printEnvelope(successEnvelope('try', result), 2);
+      else io.stdout(text);
+      return tryExitCode(result);
     }
 
     const request = parseInspectArguments(arguments_);

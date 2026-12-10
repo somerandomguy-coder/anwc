@@ -334,6 +334,7 @@ Empty optional fields are omitted, never `null`. `data` is always present when `
 | `doctor --json` / `doctor --format json` | DoctorResult 0.1 |
 | `explain --format json` | Explain 0.1 (§12) |
 | `sweep --format json` | Sweep 0.1 (§13) |
+| `try --format json` | Try 0.1 (§18) |
 | `align --format json` | Align 0.1 (§14) |
 
 **Findings and verdicts are data.** A capture with findings, a `check` with failed checkpoints, a `diff` that is not `verified-repair` and an unhealthy `doctor` are all `ok:true`; only the exit code reports the gate (§5 and below).
@@ -620,3 +621,25 @@ type Trial = {
   limitations: string[];
 };
 ```
+
+## 18. Hypothetical edit across widths: Try 0.1
+
+`anwc try URL --edit EDIT [--edit EDIT…] [--from 320] [--to 1920] [--step 16] [--height 900]` sweeps one page across a width range, applies each edit in the live document, sweeps again, restores, and proves restore before reporting what changed. `anwc try URL --before SWEEP.json` compares a saved Sweep 0.1 result with the current page (after a real file edit). Executable schema: `packages/protocol/src/try.ts`. Width grid and 1 px bisection reuse `packages/cli/src/sweep-range.ts` (exported through `sweep.ts` for Sweep readers). Command: `packages/cli/src/try.ts`. Predict-mode `class-off` and `css-off` edits apply through the Trial 0.1 engine (`packages/cli/src/intervene.ts`); `css:`, `add-css` and `class-on` still use try-local stylesheet or DOM helpers where Trial has no matching intervention.
+
+- **Edits.** `css:"file:line decl"`, `css-off:file:line`, `add-css:"rule"`, `class-off:file:line class`, `class-on:file:line class` (refused with `CLASS_NOT_GENERATED` when the class is absent from readable stylesheet text).
+- **Findings.** For each finding key: **resolved** (present before, absent after), **introduced**, **unchanged**, each as width intervals. Shared interval logic lives in `compareTryFindings` in `sweep-range.ts`.
+- **Movement.** Elements whose layout box changed more than 1 px, with the largest delta and width ranges (`compareTryMovement`).
+- **Restore.** After the after-sweep, edits are restored; if findings at the sweep start differ, `restoreProven` is false and `evidenceComplete` is false.
+
+```ts
+type TryResult = {
+  schemaVersion: '0.1'; kind: 'try'; url: string; height: number; range: { from: number; to: number }; step: number;
+  mode: 'predict' | 'compare'; edits: Array<{ raw: string; kind: string }>; beforeFile: string | null;
+  measuredWidths: number[]; unsettledWidths: number[]; incompleteWidths: number[];
+  resolved: FindingDelta[]; introduced: FindingDelta[]; unchanged: FindingDelta[]; moved: Movement[];
+  summary: { resolved: number; introduced: number; unchanged: number; movedElements: number; evidenceComplete: boolean; restoreProven: boolean };
+  limitations: string[]; timingsMs: { total: number; perCaptureMean: number };
+};
+```
+
+Not a repair verdict; only `check --baseline` can grade a real edit. Predictions are in-page only (PostCSS, Tailwind JIT, HMR can differ). Exit 0 when evidence is complete and restore is proven, else 3.
