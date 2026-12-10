@@ -6,6 +6,13 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-12-11 — I1 integrate tools round 2 (branch `tools2/integration`, worktree `.worktrees/tools2-i1`)
+
+- **Merged:** `tools2/t0-intervention-engine`, `t1-blame`, `t2-capacity`, `t3-try`, `t4-sweep-axes` on W0 (`23e32e9`). T2/T3 conflicts kept all tools-lab cases, CLI commands, PROTOCOL §15–18, and demo steps; `intervene.ts` uses T1 `watch.clear()`, 4-frame wait and `__name` shim (§2.4, D1/D2).
+- **Gates (PowerShell, Node 24, this worktree):** `npm run build` → 0; `npm run typecheck` → 0; `npm run test:unit` → 0 (569 tests); `ANWC_LAB_PORT=4278 npm run test:browser` → 0 (86 tests; plain `4178` failed 2 explain/sweep tests while another worktree served tools-lab — F1); `npm run demo` → 0; `npm run demo:cheat` → 0; `npm run demo:tools` → 0.
+- **D1:** `anwc capacity` on `?case=capacity` (`--widths 390,768`): 28 trials, **0 disturbed** (0% share).
+- **Not verified:** fast-forward `main`, push, CI; oracles V1–V3; real-app V5.
+
 ## 2026-12-11 — T6: `anwc contract learn|check` merged into `tools2/integration`
 
 - **Built:** LayoutContract 0.1 ([PROTOCOL §19](PROTOCOL.md)): `anwc contract learn URL --output FILE` infers geometric relations that hold at every measured width; `anwc contract check URL FILE` reports broken relations with width ranges (bisection via `packages/cli/src/sweep-range.ts`). `packages/cli/src/contract.ts`, `packages/protocol/src/contract.ts` and `contract-text.ts`; tools-lab `band-clip` with `demo:contract` / `demo:tools` step 6.
