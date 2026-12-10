@@ -333,7 +333,7 @@ Empty optional fields are omitted, never `null`. `data` is always present when `
 | `check` (always JSON) | CheckRunResult 0.1 (with P03 verdicts, §9) |
 | `doctor --json` / `doctor --format json` | DoctorResult 0.1 |
 | `explain --format json` | Explain 0.1 (§12) |
-| `sweep --format json` | Sweep 0.1 (§13) |
+| `sweep --format json` | Sweep 0.2 (§13) |
 | `try --format json` | Try 0.1 (§18) |
 | `align --format json` | Align 0.1 (§14) |
 | `blame --format json` | Blame 0.1 (§16) |
@@ -549,23 +549,29 @@ type ExplainResult = {
 
 An `explained` finding always has a model that agrees with the hit test (schema-enforced). What-ifs are measured overrides in a throwaway page, not repairs; only `check --baseline` verifies a repair (§9). Paint is not measured. Exit 0, or 3 when the capture was incomplete or unsettled.
 
-## 13. Exact width ranges: Sweep 0.1
+## 13. Exact ranges: Sweep 0.2
 
-`anwc sweep URL [--from 320] [--to 1920] [--step 16] [--height 900] [--fail-on error|warning|none]` opens one page, then for every width on the grid (`from`, every `step`, and `to`) resizes the viewport and runs one capture with the nine rules. Executable schema: `packages/protocol/src/sweep.ts`. Command and pure range logic: `packages/cli/src/sweep.ts` (`sweepWidths`, `buildSweepFindings`, `mediaChanges`).
+`anwc sweep URL [--axis width|scroll|text-scale] [--from N] [--to N|auto] [--step N] [--width PX] [--height PX] [--fail-on error|warning|none]` opens one page and runs captures on a grid (`from`, every `step`, and `to`), then bisects every change to 1 px (or 1 unit on `text-scale`). Default `axis` is `width`. Executable schema: `packages/protocol/src/sweep.ts`. Pure grid and bisection: `packages/cli/src/sweep-range.ts` (`gridWidths`, `sweepWidths`, `buildSweepFindings`, `mediaChanges`; re-exported from `packages/cli/src/sweep.ts`). Axis-specific capture setup (resize, scroll, root font-size) lives in `sweep.ts`. Sweep 0.1 JSON is the same shape with `schemaVersion: '0.1'`, no `axis` field, and `measuredWidths` always viewport widths; readers should default missing `axis` to `width`.
 
-- **Narrowing.** Between two neighbouring measured widths where a finding is measured present at one and measured absent at the other, the sweep bisects until the change lies between two widths 1 px apart.
-- **Incomplete evidence.** An unsettled capture proves nothing. An incomplete capture (for example one that hit the node budget on a large page) proves the findings it reports, but a finding's absence only when its node was measured in full. A width that cannot show a finding absent is never counted as clean for it and stops narrowing next to it.
-- **Identity.** A finding is followed across widths by `code` and node id (`key: "CODE|node:n15"`); node ids are stable inside one document.
-- **Ranges.** Each finding gets maximal ranges of measured widths where it is present. An edge is `exact` when the outside neighbour (`outside`) is 1 px away, was settled and complete, and lacked the finding. At the sweep limits `outside` is null.
-- **Breakpoints.** Every width-based `@media` condition in the page's readable stylesheets is evaluated with `matchMedia` at each capture, and every change between two measured widths is narrowed to 1 px by resizing alone (no capture). An exact edge where a condition changes names it, with its line for Vite-injected CSS files.
-- **Cost.** Grid captures plus about log2(step) captures per edge. At most 1,000 grid widths per run.
+- **Width (default).** Resizes the viewport across `--from`..`--to` and runs all nine rules at each width. `--height` fixes the viewport height. Media-query breakpoints are attributed as in 0.1.
+- **Scroll.** Fixes the viewport (`--width`, default 390; `--height`, default 900) and steps `scrollY` on the document scroller from `--from` (default 0) to `--to` (default `auto`, the page's maximum scroll after load). Reports pointer findings (`POINTER_BLOCKED_AT_SAMPLES`, `POINTER_PARTIALLY_BLOCKED`) and `OUTSIDE_VIEWPORT` only. Nested scroll containers are not swept.
+- **Text-scale.** Fixes the viewport and sets `html { font-size: N% }` from `--from` (default 100) to `--to` (default 300). This is root font sizing (WCAG 1.4.4 style), not browser zoom; px-sized text can differ from real zoom. All nine rules run at each percent.
+- **Narrowing.** Between two neighbouring measured positions where a finding is measured present at one and measured absent at the other, the sweep bisects until the change lies between two positions 1 px (or 1 percent) apart.
+- **Incomplete evidence.** An unsettled capture proves nothing. An incomplete capture proves the findings it reports, but a finding's absence only when its node was measured in full. A position that cannot show a finding absent is never counted as clean for it and stops narrowing next to it.
+- **Identity.** A finding is followed by `code` and node id (`key: "CODE|node:n15"`).
+- **Ranges.** Each finding gets maximal ranges where it is present. An edge is `exact` when the outside neighbour (`outside`) is 1 unit away, was settled and complete, and lacked the finding. At the sweep limits `outside` is null.
+- **Breakpoints.** On the width axis only: width-based `@media` conditions are evaluated with `matchMedia` at each capture, and changes are narrowed by resizing alone.
+- **Cost.** Grid captures plus about log2(step) captures per edge. At most 1,000 grid positions per run.
 
 ```ts
 type SweepResult = {
-  schemaVersion: '0.1'; kind: 'sweep'; url: string; height: number; range: { from: number; to: number }; step: number;
-  measuredWidths: number[]; unsettledWidths: number[]; incompleteWidths: number[];
+  schemaVersion: '0.2'; kind: 'sweep'; axis: 'width' | 'scroll' | 'text-scale';
+  viewportWidth?: number;   // fixed viewport width on scroll and text-scale axes
+  url: string; height: number; range: { from: number; to: number }; step: number;
+  measuredWidths: number[];   // position along the axis (px width, scrollY, or root font-size %)
+  unsettledWidths: number[]; incompleteWidths: number[];
   findings: Array<{ key: string; code: string; severity: 'error' | 'warning' | 'info'; target: Element;
-    ranges: Array<{ from: number; to: number; start: Edge; end: Edge }>;   // Edge = { width, outside: number | null, exact, breakpoint: Breakpoint | null }
+    ranges: Array<{ from: number; to: number; start: Edge; end: Edge }>;
     presentAt: number; worst: { width: number; measure: string; value: number } | null; message: string }>;
   breakpoints: Array<{ query: string; changesAt: number; location: { file; line; column; status; method } | null }>;
   summary: { captures: number; findings: number; evidenceComplete: boolean };
@@ -573,7 +579,7 @@ type SweepResult = {
 };
 ```
 
-Not measured: a defect that appears and disappears between two grid widths (use `--step 1`), anything that depends on reloading at a width (the page is resized, not reloaded), heights other than `--height`, container queries. Exit 3 when any width was unsettled or incomplete, else 1 when a finding meets `--fail-on`, else 0.
+Not measured on width: a defect only between two grid widths (use `--step 1`), reload-dependent layout, container queries. Not measured on scroll: nested scrollers, rules other than pointer and `OUTSIDE_VIEWPORT`. Not measured on text-scale: browser zoom. Exit 3 when any position was unsettled or incomplete, else 1 when a finding meets `--fail-on`, else 0.
 
 ## 14. Near-miss alignment: Align 0.1
 

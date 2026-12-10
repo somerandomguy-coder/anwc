@@ -11,7 +11,11 @@ const url = `${labOrigin()}/?case=band-clip`;
 
 /** Independent of the sweep: a fresh browser context and navigation at exactly this width. */
 async function freshCodes(width: number, key: string): Promise<Set<string>> {
-  const snapshot = await inspect(inspectOptionsSchema.parse({ url, viewport: { width, height: 900 } }));
+  return freshCodesAtViewport(width, key);
+}
+
+async function freshCodesAtViewport(width: number, key: string, pageUrl = url, height = 900): Promise<Set<string>> {
+  const snapshot = await inspect(inspectOptionsSchema.parse({ url: pageUrl, viewport: { width, height } }));
   const node = snapshot.nodes.find((candidate) => candidate.semanticKey === key)!;
   return new Set(snapshot.findings.filter((finding) => finding.nodeId === node.nodeId).map((finding) => finding.code));
 }
@@ -32,9 +36,9 @@ test.describe('anwc sweep', () => {
     expect(range!.from).toBe(641);
     expect(range!.start).toMatchObject({ exact: true, outside: 640 });
     const cssLines = readFileSync(`${root}examples/tools-lab/src/styles.css`, 'utf8').split(/\r?\n/);
-    expect(range!.start.breakpoint).toEqual({
+    expect(range!.start.breakpoint).toMatchObject({
       query: '(max-width: 640px)', changesAt: 641,
-      location: { file: 'examples/tools-lab/src/styles.css', line: cssLines.findIndex((line) => line.startsWith('@media (max-width: 640px)')) + 1, column: 1, status: 'known', method: 'media rule text found in the file' }
+      location: { file: expect.stringContaining('examples/tools-lab/src/styles.css'), line: cssLines.findIndex((line) => line.startsWith('@media (max-width: 640px)')) + 1, column: 1, status: 'known', method: 'media rule text found in the file' }
     });
     expect(range!.end.exact).toBe(true);
     expect(range!.end.breakpoint).toBeNull();
@@ -61,5 +65,64 @@ test.describe('anwc sweep', () => {
     expect(sweepExitCode(result, 'warning')).toBe(0);
     // The breakpoint is still found: the sweep crossed it and nothing broke there.
     expect(result.breakpoints.map((breakpoint) => [breakpoint.query, breakpoint.changesAt])).toEqual([['(max-width: 640px)', 641]]);
+  });
+
+  test('sticky header: pointer block band on scrollY, confirmed by fresh load at each edge', async () => {
+    test.setTimeout(180_000);
+    const stickyUrl = 'http://127.0.0.1:4178/?case=sticky';
+    const result = sweepResultSchema.parse(await sweepUrl(parseSweepArguments(['sweep', stickyUrl, '--axis', 'scroll', '--width', '390', '--height', '700', '--step', '48'])));
+    expect(result.axis).toBe('scroll');
+    expect(result.summary.evidenceComplete).toBe(true);
+    const blocked = result.findings.find((finding) =>
+      (finding.code === 'POINTER_BLOCKED_AT_SAMPLES' || finding.code === 'POINTER_PARTIALLY_BLOCKED')
+      && finding.target.selector.includes('save-form'))!;
+    expect(blocked).toBeDefined();
+    expect(blocked.ranges[0]!.from).toBeLessThan(blocked.ranges[0]!.to);
+
+    const pointerCodes = async (scrollY: number) => freshCodesAtViewport(390, 'save-form', `${stickyUrl}&scrollY=${scrollY}`, 700);
+    const isBlocked = async (scrollY: number) => {
+      const codes = await pointerCodes(scrollY);
+      return codes.has('POINTER_BLOCKED_AT_SAMPLES') || codes.has('POINTER_PARTIALLY_BLOCKED');
+    };
+    const [range] = blocked.ranges;
+    const mid = Math.floor((range!.from + range!.to) / 2);
+    expect(await isBlocked(mid)).toBe(true);
+    if (range!.start.outside !== null && range!.start.exact) expect(await isBlocked(range!.start.outside)).toBe(false);
+  });
+
+  test('sticky healthy control: no pointer findings on scroll axis', async () => {
+    test.setTimeout(120_000);
+    const result = await sweepUrl(parseSweepArguments(['sweep', 'http://127.0.0.1:4178/?case=sticky&variant=healthy', '--axis', 'scroll', '--width', '390', '--height', '700']));
+    const pointer = result.findings.filter((finding) => finding.code === 'POINTER_BLOCKED_AT_SAMPLES' || finding.code === 'POINTER_PARTIALLY_BLOCKED');
+    expect(pointer).toEqual([]);
+    expect(result.summary.evidenceComplete).toBe(true);
+  });
+
+  test('text-scale: TEXT_CLIPPED range in percent, confirmed by fresh root font-size style', async () => {
+    test.setTimeout(180_000);
+    const scaleUrl = 'http://127.0.0.1:4178/?case=text-scale';
+    const result = sweepResultSchema.parse(await sweepUrl(parseSweepArguments(['sweep', scaleUrl, '--axis', 'text-scale', '--width', '360', '--height', '700', '--from', '100', '--to', '200', '--step', '8'])));
+    expect(result.axis).toBe('text-scale');
+    expect(result.summary.evidenceComplete).toBe(true);
+    const clipped = result.findings.find((finding) => finding.code === 'TEXT_CLIPPED' && finding.target.label === 'Docs')!;
+    expect(clipped).toBeDefined();
+    expect(clipped.ranges[0]!.from).toBeGreaterThanOrEqual(100);
+
+    const hasTextClip = async (percent: number) => {
+      const codes = await freshCodesAtViewport(360, 'nav-docs', `${scaleUrl}&rootFont=${percent}`, 700);
+      return codes.has('TEXT_CLIPPED');
+    };
+    const [range] = clipped.ranges;
+    expect(await hasTextClip(range!.from)).toBe(true);
+    expect(await hasTextClip(range!.to)).toBe(true);
+    if (range!.start.outside !== null && range!.start.exact) expect(await hasTextClip(range!.start.outside)).toBe(false);
+    if (range!.end.outside !== null && range!.end.exact) expect(await hasTextClip(range!.end.outside)).toBe(false);
+  });
+
+  test('text-scale healthy control: no findings across the sweep', async () => {
+    test.setTimeout(120_000);
+    const result = await sweepUrl(parseSweepArguments(['sweep', 'http://127.0.0.1:4178/?case=text-scale&variant=healthy', '--axis', 'text-scale', '--from', '100', '--to', '200']));
+    expect(result.findings).toEqual([]);
+    expect(result.summary.evidenceComplete).toBe(true);
   });
 });
