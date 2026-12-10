@@ -65,8 +65,14 @@ Searched 2026-12-11. Plus the 2026-12-01 check recorded in [POSITIONING](POSITIO
 - [VizAssert](https://homes.cs.washington.edu/~mernst/pubs/verify-layout-pldi2018-abstract.html) (PLDI 2018) proves assertions over ranges of widths and font sizes, but its CSS model covers CSS 2.1 floats and boxes, not flex or grid.
 - Verdict: **build it, small.** Exact scroll and text-scale ranges, measured in Chromium on modern CSS, are not available as a tool.
 
+**Learned layout contracts** (from the 2026-12-11 brief: infer the relations a healthy build keeps across widths, commit them as text, check later builds).
+- [Galen](https://www.galenframework.com) checks relational layout specs ("below", "inside", "aligned") across viewports, but people write the specs by hand ([Smashing, 2016](https://smashingmagazine.com/2016/06/the-art-of-layout-testing-with-galen-framework)). ReDeCheck needs the old version running next to the new one. [Mockdown](https://cseweb.ucsd.edu/~lerner/papers/mockdown-fse2021.pdf) (FSE 2021) infers constraints from examples at several sizes, to synthesise a layout, not to test one.
+- Verdict: **build it after T3, reshaped as T6.** What is new is a contract that is *learned*, *committed as reviewable text* with source lines, and checked without a baseline build or screenshots. The risk is noise: like `align`'s near-misses, an inferred relation is a guess about intent, so the false-positive rate must be measured before it is pitched.
+
 **Considered and dropped.**
-- *Layout invariant inference* ("Daikon for layout": learn the relations that hold at every width, flag the ones an edit breaks). ReDeCheck's regression mode and Galen-style layout specs already cover most of it; T3's diff gives the useful part.
+- *Plain-language checks that compile* ("Press Checkout. The confirmation opens." compiled to a manifest). The space is crowded: Gherkin is controlled English already, and [Windup](https://unpkg.com/windupjs@0.22.0/README.md) plans plain English once with an LLM and replays it deterministically. [WebPilot](https://unpkg.com/@qubiqlabs/webpilot@1.4.0/docs/FRAMEWORK_GUIDE.md) generates Playwright code from text specs, Playwright 1.56 ships Planner, Generator and Healer agents, and Cypress has `cy.prompt()` ([overview](https://dev.to/manavshiplightai/how-to-implement-natural-language-test-automation-nlta-a-5-step-engineering-guide-1g1d)). The only part that would be ANWC's own is compiling to a manifest whose assertions carry `proves`, so a check can grade a repair. That is a small feature, not a headline tool. Deferred.
+- *Dead-click finder, focus walk.* Dropped on 2026-12-01 (renderlint covers them); nothing new found.
+- *Open problems from the real-app run.* "Why the blocker geometrically reaches its target" is T1. Noise from `overflow-x-auto` ribbons and the 1,500-node budget are rule and runtime work, not tools; they stay in STATUS.
 - *Time axis* ("the Pay button is blocked for the first 420 ms of the dialog's fade-in"). Real, but rare, and flaky to measure. Keep it as a T4 follow-up only if scroll and text-scale prove cheap.
 - *State explorer* (seed 8). Still open, and larger than this round. Crawljax-style crawlers are prior art for the discovery half.
 
@@ -79,7 +85,8 @@ T0 intervention engine ──┬── T1 blame
                          ├── T2 capacity
                          └── T3 try
 T4 sweep axes (independent; can start now)
-T5 demo + docs + pitch (after T1–T3)
+T6 learned layout contracts (after T3)
+T5 demo + docs + pitch (after T1–T3; T6 joins if it lands)
 ```
 
 ### T0. Intervention engine (M)
@@ -252,6 +259,44 @@ try  css:"styles.css:28 white-space: normal"   320–1920 px
 - Run all of them on a second real app (STATUS asks for one; `Almond/apps/desktop` is the candidate) and record what they found, including the tools' own bugs.
 - **Depends:** T1–T3.
 
+### T6. `anwc contract learn|check` — learned layout contracts (M)
+
+**Input.**
+- `anwc contract learn URL [--from 320 --to 1440] [--states MANIFEST] --output layout.contract` captures a healthy build.
+- `anwc contract check URL layout.contract` checks a later build.
+
+**Learned relations** (only between stamped elements, and only those that hold at *every* swept width and state, each with the source lines of both elements):
+- `stays-in-viewport`;
+- `stays-reachable` (pointer samples unblocked);
+- `inside` (child box within parent);
+- `no-overlap` between interactive siblings;
+- `equal-width` and `equal-gap` among `.map()` instances;
+- `left-aligned` and `same-row`, only where they hold over a whole width range between breakpoints.
+
+The contract is plain text, one relation per line, so a reviewer can delete the ones that are accidental (shape only; illustrative):
+
+```text
+# layout.contract — learned 2026-12-11 from http://127.0.0.1:4178/?case=band-clip&variant=healthy, 320–1440 px
+stays-reachable  button "Start the annual Team plan"  main.tsx:27:7          320–1440
+inside           button main.tsx:27:7  in  .tier main.tsx:24:28              320–1440
+equal-width      .tier main.tsx:24:28 ×3                                     641–1440
+```
+
+**Check output.** Each broken relation with the width range where it breaks (T3's range code), for example `inside: button main.tsx:27:7 leaves .tier main.tsx:24:28 by up to 32.8 px at 641–797 px`.
+
+**Can't do.**
+- Relations are inferred from one healthy build. An accidental relation that a later build legitimately changes is reported until someone deletes its line.
+- Elements are matched across builds by author key, then source site; an unmatched element is reported as `unmatched`, never as broken.
+- Not a verdict.
+
+**Evidence.**
+- Learn on every healthy tools-lab case and the three example apps, then check against the same build: 0 broken relations (no self-noise).
+- Check each broken variant: the planted defect breaks at least one relation.
+- Measure and record how many relations break on a harmless edit (for example, a changed heading text). That number is the noise rate; report it, do not tune it away.
+
+- **Own:** `packages/cli/src/contract.ts`, `packages/protocol/src/contract.ts` (`LayoutContract 0.1`), tests, a demo step, PROTOCOL §18.
+- **Depends:** T3 (range comparison), and T0 only if states are explored by intervention.
+
 ## Rules every card keeps
 
 - The same rules decide "finding gone". An experiment never uses its own simplified check (T0's `remeasure` must equal `capture`).
@@ -259,6 +304,9 @@ try  css:"styles.css:28 white-space: normal"   320–1920 px
 - Removing, adding or predicting is not repairing. Only `check --baseline` grades a repair, and these tools never produce `verified`.
 - Exit codes follow `explain` and `align`: results are data (0), structured error (1), usage (2), incomplete or unsettled evidence (3). A `--fail-on` gate is optional, as in `sweep`.
 - No claim that agents do better with these tools until P17 measures it.
+- Every tool is also run on a real app (a copy under `artifacts/real-apps/`, never the app's own repository), and what it found, including its own bugs, goes into HISTORY.
+- When a command lands, add it to the AGENTS.md command list (the doc-drift test checks it) and to the `demo:tools` family.
+- Rebase on `origin/main` before pushing; run `npm run typecheck` and the card's tests from PowerShell first.
 
 ## Prompt for an agent taking one card
 
