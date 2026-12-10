@@ -6,6 +6,13 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-12-11 — V3 try oracle (branch `tools2/v3-try-oracle`, worktree `.worktrees/tools2-v3`)
+
+- **Oracle:** For each plan edit on tools-lab `band-clip` (`white-space: normal`, `css-off` on `.band .tier { overflow: hidden }`, `add-css:".tier button { min-width: 0 }"`, `class-off` of `band` on the tiers section), disposable-copy before/after `sweep` agreed with in-page `try` on resolved and introduced ranges within 1 px — **4/4 edits, 0 mismatches**.
+- **CLASS_NOT_GENERATED:** `class-on` with `__anwc_not_generated__` refused with `kind` `CLASS_NOT_GENERATED` (browser oracle test).
+- **Commands (Windows 11, PowerShell, Node 24, worktree `.worktrees/tools2-v3`):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/try.test.ts tests/unit/try-file-edit.test.ts tests/unit/try-class-not-generated.test.ts` → exit 0 (6 tests); `npx playwright test tests/browser/try-oracle.spec.ts` → exit 0 (2 tests, ~1.3 min); `npm run demo:try` → exit 0.
+- **Mismatches:** none recorded.
+
 ## 2026-12-11 — T4: `sweep --axis scroll|text-scale` (worktree `.worktrees/tools2-t4`)
 
 - **Built:** Sweep 0.2 ([PROTOCOL §13](PROTOCOL.md)): `--axis scroll` sweeps document `scrollY` at a fixed viewport (pointer findings and `OUTSIDE_VIEWPORT` only); `--axis text-scale` sweeps root `font-size` percent on `html` (default 100–300%). Grid/bisection helpers live in `packages/cli/src/sweep-range.ts` (axis position in `WidthObservation.width`). Seeded tools-lab `?case=sticky` and `?case=text-scale` with healthy controls; `demo:tools` steps 2b and 2c.
