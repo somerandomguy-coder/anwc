@@ -2,9 +2,15 @@
 
 > This is the completed-work record. Start at [STATUS](STATUS.md) for current state and [PHASE_4](PHASE_4.md) for remaining work. Entries below are retained as evidence, not an active task list.
 
-Last updated: 2026-12-01, Australia/Sydney. Entries are roughly newest first at the top, with some late-November entries appended at the end.
+Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at the top, with some late-November entries appended at the end.
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
+
+## 2026-12-11 — Tools round 2 planned: experiments on the page
+
+- **Plan:** [TOOLS_ROUND_2](TOOLS_ROUND_2.md). Theme: ANWC changes one thing on the page, re-measures with the same rules, restores, and reports the difference. Cards: T0 intervention engine, T1 `blame` (which declarations or classes cause a finding), T2 `capacity` (characters and list items a slot holds per width), T3 `try` (an edit's resolved and introduced findings by width range, before the edit), T4 `sweep --axis scroll|text-scale`, T5 demo and docs. Nothing is built.
+- **Prior art** (searched 2026-12-11, sources in the plan): Ply (UIST 2018) deletes CSS properties to find visually relevant ones for learners; Layout Dr, XFix, IFix and ReDeFix search for repairs; Polypane Content chaos and Storybook Range Controls stress text for a person to look at; SeeSS and CILLA map CSS change impact; ReDeCheck compares versions across widths. None reports the declarations causing a specific defect with effect sizes, a measured text capacity, or a findings diff for an edit not yet made. Dropped: layout invariant inference (ReDeCheck, Galen-style specs), time axis (rare, flaky).
+- **Spike** (`artifacts/spike-blame.mjs`, git-ignored, not product code): on tools-lab `band-clip` at 700x900, removing each matched declaration with CDP `CSS.setStyleTexts` and restoring it: 16 trials in 141 ms, all restored. 4 declarations each removed the 32.8 px clip (`white-space: nowrap`, `overflow: hidden`, `display: grid`, `grid-template-columns`), 4 reduced it (to 4.1, 10.8, 16.8 and 20.8 px), 1 made it worse (`border: 0`, 36.8 px), 7 had no effect. At 1000 px the clip is 0. Command: `node artifacts/spike-blame.mjs 700` → exit 0, against `vite examples/tools-lab --port 4178`. One case on one machine: feasibility only.
 
 ## 2026-12-01 — The three tools on a real app
 

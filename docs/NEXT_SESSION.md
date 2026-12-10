@@ -10,6 +10,10 @@ A brief for starting a fresh session. Paste the prompt below into a new chat in 
 - Closest prior art found so far: renderlint (more rule types; no why, no exact widths, no repair verdicts).
 - Known open items: capture-scoped refs use 8 hex digits (BUG_LEDGER N7); the 1,500-node budget makes large pages exit 3; `overflow-x-auto` ribbons cause noise; `explain` covers paint order but not why the blocker geometrically reaches the target.
 
+## Round 2 plan (2026-12-11)
+
+Research and plan for this brief: [TOOLS_ROUND_2](TOOLS_ROUND_2.md). It proposes `blame` (which declarations cause a finding; answers "why the blocker reaches its target"), `capacity` (how much text or how many list items fit), `try` (an edit's findings diff at every width before it is made; covers the safe-fix finder and layout diff in words), `sweep --axis scroll|text-scale` and learned layout contracts, on a shared intervention engine, with cards for parallel agents. Plain-language checks, dead clicks and focus walk were checked and deferred or dropped (reasons in the plan).
+
 ## Prompt
 
 ```text

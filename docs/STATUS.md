@@ -50,7 +50,7 @@ ANWC is a development-only verifier for React/Vite UIs. A Vite plugin stamps eac
 
 - Keep exit code 3 for incomplete or unsettled `inspect` captures (current behaviour) or fold it into 1.
 - Remaining [PHASE_4](PHASE_4.md) cards: P04 skeleton-first output, P06 built-in skill, P07 MCP server, P08 watch loop, P09 pull-request action, P13 timeline, P16 redaction, P17 paired study.
-- Remaining tool seeds: layout diff in words, CSS cause tracing for clipping, state explorer ([NEXT_SESSION](NEXT_SESSION.md)). One real app has been run (2026-12-01); more are needed before claiming more than that.
+- Next tools (planned 2026-12-11, not built): `blame`, `capacity`, `try` and `sweep --axis` ([TOOLS_ROUND_2](TOOLS_ROUND_2.md)); they cover CSS cause tracing and layout diff in words. State explorer is still open. One real app has been run (2026-12-01); more are needed before claiming more than that.
 
 ## Where to read next
 
