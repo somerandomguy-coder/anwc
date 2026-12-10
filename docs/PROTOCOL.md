@@ -304,7 +304,7 @@ type Envelope<T> =
   | { version: '0.1'; ok: true; command: Command; data: T }
   | { version: '0.1'; ok: false; command: Command; error: EnvelopeError };
 
-type Command = 'inspect' | 'check' | 'diff' | 'report' | 'doctor' | 'studio' | 'explain' | 'sweep' | 'align' | 'unknown'; // 'unknown': first argument is not a command
+type Command = 'inspect' | 'check' | 'diff' | 'report' | 'doctor' | 'studio' | 'explain' | 'sweep' | 'align' | 'capacity' | 'unknown'; // 'unknown': first argument is not a command
 
 type EnvelopeError = {
   code: ErrorCode;
