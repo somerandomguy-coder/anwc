@@ -11,7 +11,7 @@ Plan source: [TOOLS_ROUND_2.md](../TOOLS_ROUND_2.md). **Review plan (binding): [
 | T6 | `tools2/t6-contract` / `integration` | **Merged** (`cb5b7de`, docs `8ac2de4`) | [T6 rebase on integration](7b74d3d2-c197-456c-ad4b-8d4b36c65fa7): 6 unit + 2 browser on integration |
 | V3 | `tools2/v3-try-oracle` (`5305f70`) | **Done (local)** | [V3 try oracle](1dfb0e80-1a6c-4e8a-91ab-39bc9145155b): 4/4 band-clip within 1 px; 6 unit + 2 browser; `demo:try` 0 — **rebase onto `06b9a99` before merge** |
 | V4 | `tools2/v4-intervene-property` (`b4d82fc`) | **Done (local)** | [V4 intervene property](c9800e71-7323-4272-8005-60394cf62c82): 5 unit + 7 browser; remeasure 4.80 ms — **rebase onto `06b9a99` before merge** |
-| V1 | `tools2/v1-blame-oracle` (`6e0c3d1` + WIP) | **In progress** | 52-case browser run **failed** (`oracleDecisiveCause` undefined at `blame.property.spec.ts:67`); uncommitted oracle corpus files in `.worktrees/tools2-v1` |
+| V1 | `tools2/v1-blame-oracle` (`3f7c4e2`) | **Done (local)** | [V1 blame oracle](0863513e-6aba-475a-b8a6-764af954218d): **81/81** decisive over **50** cases; 11 unit + 4 browser; on `tools2/integration` (`06b9a99` ancestor) — **pair execution** not implemented (budget only) |
 | V2 | `tools2/v2-capacity-oracle` (`2bc747a`) | **Done (local)** | [V2 capacity oracle](2c5c6a9f-3f31-4882-89a4-7fe5d9e29f2c): 7 unit + 5 browser; **0%** disturbed; `?len`/`?items` oracles — CLI `non-monotonic` on lab slot not E2E at 390/768; **rebase onto `06b9a99` before merge** |
 | V5, T5, R1 | — | Queued | After V1–V4 |
 
@@ -59,7 +59,7 @@ Run Vitest and Playwright from PowerShell. Touch only each card's **Own** files 
 
 **PROTOCOL stack (target on `main`):** §15 Trial, §16 Blame, §17 Capacity, §18 Try, §13 Sweep 0.2 (axis).
 
-**Known gaps (post-I1):** V1 blame oracle finish + `--pairs`; V2 non-monotonic E2E on lab (optional follow-up); rebase/merge V2–V4 onto `06b9a99`; V5 real-apps; T5 docs/CI. Port **4178** / `reuseExistingServer`: foreign vite on 4178 or 4278 still causes wrong `file` paths in explain/sweep — free the target port or set `CI=1` for a fresh webServer.
+**Known gaps (post-I1):** blame pair **execution** (V1 budget only); V2 non-monotonic E2E (optional); rebase/merge V2–V4 onto `06b9a99` (V1 ready to merge); V5 real-apps; T5 docs/CI. Port **4178** / `reuseExistingServer`: foreign vite on 4178 or 4278 still causes wrong `file` paths in explain/sweep — free the target port or set `CI=1` for a fresh webServer.
 
 **T1 partial logic (post-rebase):** pair ablation budget-only; `class-off` limited to `*-util`; inline author rules use style-set only.
 
