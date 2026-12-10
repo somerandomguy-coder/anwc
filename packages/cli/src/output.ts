@@ -20,7 +20,7 @@ const DEFAULT_RECOVERY: Record<ErrorCode, { strategy: RecoveryStrategy; retryabl
  * same output path. `explain` overrides styles inside its own throwaway browser context and
  * `sweep` resizes it; neither clicks, fills or sends anything to the app.
  */
-const READ_ONLY_COMMANDS: ReadonlySet<EnvelopeCommand> = new Set(['inspect', 'diff', 'report', 'doctor', 'studio', 'explain', 'sweep', 'align', 'capacity', 'unknown']);
+const READ_ONLY_COMMANDS: ReadonlySet<EnvelopeCommand> = new Set(['inspect', 'diff', 'report', 'doctor', 'studio', 'explain', 'sweep', 'align', 'blame', 'capacity', 'try', 'unknown']);
 
 export interface CliErrorOptions {
   hint?: string;

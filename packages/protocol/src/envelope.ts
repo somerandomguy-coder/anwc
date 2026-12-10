@@ -8,7 +8,7 @@ import { z } from 'zod';
 export const ENVELOPE_VERSION = '0.1' as const;
 
 /** `unknown` is used only when the first argument is not a known command. */
-export const ENVELOPE_COMMANDS = ['inspect', 'check', 'diff', 'report', 'doctor', 'studio', 'explain', 'sweep', 'align', 'blame', 'capacity', 'unknown'] as const;
+export const ENVELOPE_COMMANDS = ['inspect', 'check', 'diff', 'report', 'doctor', 'studio', 'explain', 'sweep', 'align', 'blame', 'capacity', 'try', 'unknown'] as const;
 export const envelopeCommandSchema = z.enum(ENVELOPE_COMMANDS);
 
 /** Closed error code list. Add a code only through a protocol change. */

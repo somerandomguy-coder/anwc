@@ -39,6 +39,7 @@ import { formatSweepText, parseSweepArguments, sweepExitCode, sweepUrl } from '.
 import { alignExitCode, alignUrl, formatAlignText, parseAlignArguments } from './align.js';
 import { blameExitCode, blameUrl, formatBlameText, parseBlameArguments } from './blame.js';
 import { capacityExitCode, capacityUrl, formatCapacityText, parseCapacityArguments } from './capacity.js';
+import { formatTryText, parseTryArguments, tryExitCode, tryUrl } from './try.js';
 
 export type CliIo = { stdout(message: string): void; stderr(message: string): void };
 
@@ -747,6 +748,17 @@ export async function run(arguments_: string[], io: CliIo = { stdout: (message) 
       else if (format === 'json') printEnvelope(successEnvelope('capacity', result), 2);
       else io.stdout(text);
       return capacityExitCode(result);
+    }
+
+    if (command === 'try') {
+      const tryOptions = parseTryArguments(arguments_);
+      const result = await tryUrl(tryOptions);
+      const { format, output } = tryOptions.inspect;
+      const text = format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : `${formatTryText(result)}\n`;
+      if (output) await writeOutput(output, text);
+      else if (format === 'json') printEnvelope(successEnvelope('try', result), 2);
+      else io.stdout(text);
+      return tryExitCode(result);
     }
 
     const request = parseInspectArguments(arguments_);

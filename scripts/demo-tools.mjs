@@ -14,7 +14,7 @@ import { createServer } from 'vite';
 const root = resolve(import.meta.dirname, '..');
 const app = join(root, 'examples', 'tools-lab');
 const step = process.argv.includes('--step');
-const which = process.argv.slice(2).find((arg) => ['explain', 'sweep', 'align', 'blame', 'capacity', 'all'].includes(arg)) ?? 'all';
+const which = process.argv.slice(2).find((arg) => ['explain', 'sweep', 'align', 'blame', 'capacity', 'try', 'all'].includes(arg)) ?? 'all';
 
 function anwc(...args) {
   return new Promise((resolveRun, reject) => {
@@ -106,6 +106,18 @@ try {
     const healthy = await json('capacity', `${url}&variant=healthy&len=30`, '--widths', '390,768', '--key', 'capacity-cta');
     const healthy390 = healthy.results[0]?.byWidth.find((entry) => entry.width === 390);
     expect(healthy390?.status !== 'known' || !healthy390.alreadyOver, 'capacity: the healthy control should not already be over its limit at 390 px');
+  }
+
+  if (which === 'try' || which === 'all') {
+    await heading('6. try: what would each fix do across widths?');
+    const url = `${base}/?case=band-clip`;
+    const nowrap = await json('try', url, '--edit', 'css:"examples/tools-lab/src/styles.css:28 white-space: normal"', '--from', '480', '--to', '1100');
+    const overflow = await json('try', url, '--edit', 'css:"examples/tools-lab/src/styles.css:27 overflow: visible"', '--from', '480', '--to', '1100');
+    const nowrapClip = nowrap.resolved.find((entry) => entry.code === 'CLIPPED_BY_ANCESTOR');
+    expect(Boolean(nowrapClip), 'try: nowrap fix should resolve the clip');
+    expect(nowrap.introduced.length === 0, 'try: nowrap fix should introduce nothing');
+    expect(overflow.introduced.some((entry) => entry.code === 'HORIZONTAL_OVERFLOW'), 'try: overflow visible should introduce horizontal overflow');
+    console.log(`nowrap fix: ${nowrap.summary.resolved} resolved, ${nowrap.summary.introduced} introduced; overflow visible: ${overflow.summary.introduced} introduced.`);
   }
 
   if (which === 'align' || which === 'all') {

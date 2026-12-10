@@ -334,6 +334,7 @@ Empty optional fields are omitted, never `null`. `data` is always present when `
 | `doctor --json` / `doctor --format json` | DoctorResult 0.1 |
 | `explain --format json` | Explain 0.1 (§12) |
 | `sweep --format json` | Sweep 0.1 (§13) |
+| `try --format json` | Try 0.1 (§18) |
 | `align --format json` | Align 0.1 (§14) |
 | `blame --format json` | Blame 0.1 (§16) |
 | `capacity --format json` | Capacity 0.1 (§17) |
@@ -361,7 +362,7 @@ An unsettled or incomplete Snapshot is **not** `NOT_SETTLED`: it is `ok:true` da
 
 ### Retry safety
 
-`retry:"safe"` appears only where re-running cannot duplicate an effect: every `INVALID_USAGE` (nothing ran), and every error from `inspect`, `report`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`, `blame` and `capacity` (read-only for the app; `--output` rewrites the same path; `explain` and `blame` override styles only inside their throwaway browser context; `sweep` resizes only inside its context; `capacity` edits text or clones siblings only inside its own throwaway browser context). `check` replays declared clicks and fills against a live app, so its non-usage errors are `retry:"unknown"`. Nothing is `unsafe` today. `retry` answers "is it safe to re-run?"; `recovery.retryable` answers "may an unchanged re-run succeed?".
+`retry:"safe"` appears only where re-running cannot duplicate an effect: every `INVALID_USAGE` (nothing ran), and every error from `inspect`, `report`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`, `blame`, `capacity` and `try` (read-only for the app; `--output` rewrites the same path; `explain` and `blame` override styles only inside their throwaway browser context; `sweep` and `try` resize or edit only inside their own browser context; `capacity` edits text or clones siblings only inside its own throwaway browser context). `check` replays declared clicks and fills against a live app, so its non-usage errors are `retry:"unknown"`. Nothing is `unsafe` today. `retry` answers "is it safe to re-run?"; `recovery.retryable` answers "may an unchanged re-run succeed?".
 
 ### Exit codes
 
@@ -370,9 +371,9 @@ An unsettled or incomplete Snapshot is **not** `NOT_SETTLED`: it is `ok:true` da
 | 0 | `ok:true`, no gate failed |
 | 1 | `ok:false` with a code other than `INVALID_USAGE`; or `ok:true` with a failed gate: `inspect --fail-on` or `sweep --fail-on` threshold met, `check` `passedAll:false` (with `--baseline`: `baseline.repairVerified:false`), `diff` verdict other than `verified-repair`, `doctor` `ok:false` |
 | 2 | `ok:false`, `INVALID_USAGE` (envelope still printed in JSON mode) |
-| 3 | `inspect`, `explain`, `sweep`, `align`, `blame`, `capacity`: `ok:true`, but coverage incomplete or readiness unsettled (for `sweep`: at any measured width; for `blame`: a trial did not restore or evidence is incomplete; for `capacity`: baseline capture unsettled/incomplete or a trial could not restore); takes precedence over `--fail-on` |
+| 3 | `inspect`, `explain`, `sweep`, `align`, `blame`, `capacity`, `try`: `ok:true`, but coverage incomplete or readiness unsettled (for `sweep` and `try`: at any measured width; for `try` also when restore is not proven; for `blame`: a trial did not restore or evidence is incomplete; for `capacity`: baseline capture unsettled/incomplete or a trial could not restore); takes precedence over `--fail-on` |
 
-`explain`, `align`, `blame` and `capacity` have no finding gate: an unexplained finding, a near-miss, an inconclusive ablation, or an unknown capacity width is data and never exits 1 by itself.
+`explain`, `align`, `blame`, `capacity` and `try` have no finding gate: an unexplained finding, a near-miss, an inconclusive ablation, an unknown capacity width, or unsettled try evidence is data and never exits 1 by itself.
 
 Exit 3 is kept from Phase 3 so CI cannot read unsettled evidence as a clean pass. `--fail-on` keeps working: it changes only the exit code, never `ok`.
 
@@ -658,3 +659,25 @@ Exit 0 when evidence is complete and every trial restored cleanly, else 3. Blame
 **Text output** lists `now`, `fits` per width, the first finding code past the limit, and `already over` when the live page already exceeds the fit.
 
 Exit 0 when the baseline capture is settled and complete and every trial restored; 3 when evidence was incomplete, unsettled, or a restore could not be proven. Results are not repairs; only `check --baseline` verifies a repair (§9).
+
+## 18. Hypothetical edit across widths: Try 0.1
+
+`anwc try URL --edit EDIT [--edit EDIT…] [--from 320] [--to 1920] [--step 16] [--height 900]` sweeps one page across a width range, applies each edit in the live document, sweeps again, restores, and proves restore before reporting what changed. `anwc try URL --before SWEEP.json` compares a saved Sweep 0.1 result with the current page (after a real file edit). Executable schema: `packages/protocol/src/try.ts`. Width grid and 1 px bisection reuse `packages/cli/src/sweep-range.ts` (exported through `sweep.ts` for Sweep readers). Command: `packages/cli/src/try.ts`. Predict-mode `class-off` and `css-off` edits apply through the Trial 0.1 engine (`packages/cli/src/intervene.ts`); `css:`, `add-css` and `class-on` still use try-local stylesheet or DOM helpers where Trial has no matching intervention.
+
+- **Edits.** `css:"file:line decl"`, `css-off:file:line`, `add-css:"rule"`, `class-off:file:line class`, `class-on:file:line class` (refused with `CLASS_NOT_GENERATED` when the class is absent from readable stylesheet text).
+- **Findings.** For each finding key: **resolved** (present before, absent after), **introduced**, **unchanged**, each as width intervals. Shared interval logic lives in `compareTryFindings` in `sweep-range.ts`.
+- **Movement.** Elements whose layout box changed more than 1 px, with the largest delta and width ranges (`compareTryMovement`).
+- **Restore.** After the after-sweep, edits are restored; if findings at the sweep start differ, `restoreProven` is false and `evidenceComplete` is false.
+
+```ts
+type TryResult = {
+  schemaVersion: '0.1'; kind: 'try'; url: string; height: number; range: { from: number; to: number }; step: number;
+  mode: 'predict' | 'compare'; edits: Array<{ raw: string; kind: string }>; beforeFile: string | null;
+  measuredWidths: number[]; unsettledWidths: number[]; incompleteWidths: number[];
+  resolved: FindingDelta[]; introduced: FindingDelta[]; unchanged: FindingDelta[]; moved: Movement[];
+  summary: { resolved: number; introduced: number; unchanged: number; movedElements: number; evidenceComplete: boolean; restoreProven: boolean };
+  limitations: string[]; timingsMs: { total: number; perCaptureMean: number };
+};
+```
+
+Not a repair verdict; only `check --baseline` can grade a real edit. Predictions are in-page only (PostCSS, Tailwind JIT, HMR can differ). Exit 0 when evidence is complete and restore is proven, else 3.
