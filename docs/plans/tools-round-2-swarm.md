@@ -39,6 +39,7 @@ Run Vitest and Playwright from PowerShell. Touch only each card's **Own** files 
 | T2 | `tools2/t2-capacity` | **Done** (`0b0e9fd`, local) | [T2 rebase onto T0](3738dc1e-cf3a-45f9-ae7d-662a4d5db4e0): §17 Capacity, `TrialRunner` text-set/clone; tools-lab blame+capacity; 16 unit + 5 browser + `demo:capacity` |
 | T3 | `tools2/t3-try` | **Rebased on T0** (`16d466a`) | [T3 rebase onto T0](943ba900-5bf2-4720-841a-797d6763f736): §18 Try; `intervene` for class-off/css-off; 23 unit + 1 browser |
 | T4 | `tools2/t4-sweep-axes` | **Done** (`404f46b`, local) | [T4 sweep](d022f4b4-0f41-4fb6-838d-7416d3f48695) + verified [T4 rebase onto T3](02beab79-7d0a-4a09-9626-b4e84b8605ed): Sweep 0.2, axes in `sweep-range.ts`; 20 unit + 6 browser + `demo-tools` sweep steps |
+| V4 | `tools2/v4-intervene-property` | **Done** (local) | From `tools2/integration`: fast-check restore property (`intervene.property.spec.ts`, 3) + remeasure 50-node gate 4.80 ms (`intervene.spec.ts`, 4); unit 5/5; see [review §V4](tools-round-2-review.md) |
 
 **Swarm code complete (T0–T4).** T5/T6 not started. **T4 does not include T1/T2** (parallel forks from T0).
 
