@@ -2,12 +2,12 @@
 
 Updated 2026-12-11. Version `0.1.0-alpha.0`, not published to npm. This page says what works now; dated evidence is in [HISTORY](HISTORY.md), and the full status log up to 2026-11-26 is archived in [archive/STATUS_THROUGH_2026-11-26](archive/STATUS_THROUGH_2026-11-26.md).
 
-**2026-12-11 — tools round 2 integrated on `tools2/integration` (built, not validated).** Each item below has unit and browser tests on the integrated branch; none has both the independent oracle (D4) and a recorded real-app run (D5), so none is **validated** yet.
+**2026-12-11 — tools round 2 integrated on `tools2/integration` (built, not validated).** Each item below has unit and browser tests on the integrated branch. A tool is **validated** only with both an independent oracle (D4) and a recorded real-app run (D5).
 
-- **T0 intervention engine** — `remeasure`, `runTrial`, `TrialRunner` ([PROTOCOL §15](PROTOCOL.md)). **Built, not validated:** the property test does not exercise random interventions (D3); no remeasure budget in HISTORY (D7); oracles for every intervention kind in the lab are still open.
-- **`anwc blame`** ([PROTOCOL §16](PROTOCOL.md)). **Built, not validated:** no generated-case delete-line oracle or `--pairs` run recorded (D4); no real-app run (D5).
-- **`anwc capacity`** ([PROTOCOL §17](PROTOCOL.md)). **Built, not validated:** lab `?case=capacity` oracle at `?len=N` / `N+1` not recorded (D4/D1); no real-app run (D5).
-- **`anwc try`** ([PROTOCOL §18](PROTOCOL.md)). **Built, not validated:** disposable-copy sweep agreement for band-clip edits not recorded (D4); no real-app run (D5).
+- **T0 intervention engine** — `remeasure`, `runTrial`, `TrialRunner` ([PROTOCOL §15](PROTOCOL.md)). **Built, not validated:** oracle recorded (V4: fast-check restore property over `style-set`, `class-off`, `clone-instances`, `declaration-off` and isolated `text-set` on tools-lab and shop; `remeasure` of 50 lab nodes 4.8 ms, gate 50 ms); no real-app run (D5).
+- **`anwc blame`** ([PROTOCOL §16](PROTOCOL.md)). **Built, not validated:** oracle recorded (V1: 81/81 decisive `declaration-off` causes agree with deleting the stylesheet line, 50 generated cases); `--pairs` reserves a budget but pair trials are not executed; no real-app run (D5).
+- **`anwc capacity`** ([PROTOCOL §17](PROTOCOL.md)). **Built, not validated:** oracle recorded (V2: `?len=N` / `?items=N` clean and N+1 reported for the CTA and feature list at 390 and 768 px; 0 disturbed trials); `non-monotonic` not reached by the lab; no real-app run (D5).
+- **`anwc try`** ([PROTOCOL §18](PROTOCOL.md)). **Built, not validated:** oracle recorded (V3: 4/4 band-clip edits agree with a before/after `sweep` of a disposable copy within 1 px); no real-app run (D5).
 - **`anwc sweep --axis scroll|text-scale`** (Sweep 0.2, [PROTOCOL §13](PROTOCOL.md)). **Built, not validated:** scroll end-edge and zoom equivalence not recorded; no real-app run on the new axes (D5).
 - **`anwc contract learn|check`** (LayoutContract 0.1, [PROTOCOL §19](PROTOCOL.md)). **Built, not validated:** learn on tools-lab `band-clip` healthy control and check regression on the broken variant are browser-tested; no independent relation oracle or real-app run (D4/D5).
 

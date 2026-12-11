@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
@@ -13,6 +13,8 @@ import { createServer, type ViteDevServer } from 'vite';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const fixture = join(root, 'tests/fixtures/blame-corpus');
 const cssFile = join(fixture, 'src/case.css');
+/** The committed fixture text; every generated case overwrites the file, so afterAll puts it back. */
+const committedCss = readFileSync(cssFile, 'utf8');
 
 test.describe('blame oracle (generated corpus)', () => {
   test.describe.configure({ mode: 'serial' });
@@ -32,6 +34,7 @@ test.describe('blame oracle (generated corpus)', () => {
   });
 
   test.afterAll(async () => {
+    writeFileSync(cssFile, committedCss, 'utf8');
     await server.close();
   });
 

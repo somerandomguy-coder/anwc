@@ -63,8 +63,9 @@ test.describe('anwc sweep', () => {
     expect(result.findings).toEqual([]);
     expect(result.summary.evidenceComplete).toBe(true);
     expect(sweepExitCode(result, 'warning')).toBe(0);
-    // The breakpoint is still found: the sweep crossed it and nothing broke there.
-    expect(result.breakpoints.map((breakpoint) => [breakpoint.query, breakpoint.changesAt])).toEqual([['(max-width: 640px)', 641]]);
+    // The band-clip breakpoint is still found: the sweep crossed it and nothing broke there.
+    // Other lab cases share this stylesheet (capacity adds max-width: 500px), so check membership, not the whole list.
+    expect(result.breakpoints.map((breakpoint) => [breakpoint.query, breakpoint.changesAt])).toContainEqual(['(max-width: 640px)', 641]);
   });
 
   test('sticky header: pointer block band on scrollY, confirmed by fresh load at each edge', async () => {

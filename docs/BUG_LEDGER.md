@@ -31,6 +31,14 @@ Property files: `tests/unit/runtime-geometry.property.test.ts`, `diff.property.t
 | N10 | `anwc align` (found on a real app) | Three "top edge off by 1–2.5 px" near-misses in `flex items-center` rows of the same app. | Items of different heights centred in a row have different top edges by design; their vertical centres were identical (checked in the browser: 145 px and 28 px). | None: the seeded rows had equal heights. | An edge near-miss is dropped when the element's centre on that axis matches every reference element's centre within 0.5 px; an off-centre item is still reported. | E: `align.test` (centred row, centred column, off-centre row) |
 | N11 | compiler (found on a real app) | `explain` and `inspect` named the chart covering four tabs as "(no source)" although it is a hand-written `<svg>` in `TradingChart.tsx:292`. | The compiler skipped `<svg>` together with its children since the first version; nothing recorded why. | None. | The root `<svg>` is stamped; shapes inside it are still not. | E: `compiler.test` |
 
+## Found and fixed on 2026-12-11 (tools round 2 integration)
+
+| # | Area | Symptom | Root cause | Property that caught it | Fix | Test |
+| --- | --- | --- | --- | --- | --- | --- |
+| N12 | test `studio-target-health.spec.ts` | With `ANWC_DEMO_SHOP_PORT=4575` the spec expected "Nothing is answering at …:4575" but the studio said 4175; with `ANWC_DASHBOARD_PORT` set, the dashboard test (skipped after the first failure in serial mode) compared the iframe with the wrong origin. | W0 made the spec follow `ANWC_*_PORT`, but the studio presets are fixed to the documented ports by design. | None; a gate run with every port overridden. | The spec reads preset origins from `packages/studio/src/data/targets.ts` and reroutes them (probe `fetchFn`, `page.route`) to the ports the suite serves; `ANWC_DEMO_SHOP_PORT` removed. | E: the spec itself, run with default and overridden ports. |
+| N13 | test `blame.property.spec.ts` | After a browser run the tracked `tests/fixtures/blame-corpus/src/case.css` was left modified. | Each generated case overwrites the fixture file; nothing restored it. | None; `git status` after the gate run. | `afterAll` writes the committed text back. | E: clean `git status` after `npm run test:browser`. |
+| N14 | tests `sweep.spec.ts`, `capacity.spec.ts` (merge interaction) | After V2 merged, the sweep healthy control failed (extra `(max-width: 500px)` breakpoint) and the capacity disturbed-share test timed out at 30 s. | V2 added a media query to the shared tools-lab stylesheet and ran its spec with `--workers=1`; the sweep test asserted the exact breakpoint list. | None; the full suite with 6 workers. | Sweep test checks membership of the band-clip breakpoint (zero findings still asserted); the capacity test has a 240 s budget. | E: both specs in the full suite. |
+
 ## Earlier fixed bugs
 
 | # | Date | Commit | Area | Symptom | Root cause | Property that would have caught it | Test |
@@ -93,9 +101,9 @@ Property files: `tests/unit/runtime-geometry.property.test.ts`, `diff.property.t
 
 | | Count |
 | --- | --- |
-| Bugs in the ledger | 64 (53 earlier, 7 found on 2026-11-30, 4 on 2026-12-01) |
+| Bugs in the ledger | 67 (53 earlier, 7 found on 2026-11-30, 4 on 2026-12-01, 3 on 2026-12-11) |
 | Guarded by a property test or exhaustive check | 32 (B01–B04, B07–B12, B14–B17, B20–B26, B28, B37–B39, N1–N7) |
-| Example tests only | 25 (B05, B06, B13, B18, B19, B27, B30–B34, B36, B43–B51, N8–N11) |
+| Example tests only | 28 (B05, B06, B13, B18, B19, B27, B30–B34, B36, B43–B51, N8–N14) |
 | No automated guard (toolchain, platform, manual or doc-only) | 7 (B29, B35, B40–B42, B52, B53) |
 
 Partial cases are counted once, under their strongest guard: B16 and B28 also have example tests; B20's intent-stripping and key-move variants are example-only; B32 is counted as example; N5 and N6 are counted under their invariants, while the doc text itself has no automated check; N7 is a recorded counterexample, not a fix.

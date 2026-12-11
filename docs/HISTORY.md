@@ -4,13 +4,20 @@
 
 Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at the top, with some late-November entries appended at the end.
 
+**Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
+
+## 2026-12-11 — Tools round 2 V1–V4 merged on `tools2/integration`, gates re-run
+
+- **Merged:** `tools2/v1-blame-oracle`, `v2-capacity-oracle`, `v3-try-oracle`, `v4-intervene-property` onto `06b9a99` (conflicts only in STATUS, HISTORY, `package.json` scripts and one capacity spec import).
+- **Fixed (BUG_LEDGER N12–N14):** `doc-drift.test.ts` did not list `contract` (unit gate red since T6); the studio target-health spec followed `ANWC_*_PORT` although the presets are fixed; the blame property spec left its tracked fixture modified; after V2 the sweep healthy control asserted an exact breakpoint list and the capacity disturbed-share test exceeded 30 s with 6 workers.
+- **Independent gate run (Windows 11, PowerShell, Node 24.23, worktree `.worktrees/tools2-i1`, `CI=1` for Playwright):** `npm run build` → 0; `npm run typecheck` → 0; `npm run test:unit` → 0 (48 files, 580 tests); `npm run test:browser` → 0 (99 passed, 13.5 min) after the fixes. Before the sweep/capacity fixes the suite was run twice, with default ports and with `ANWC_SHOP_PORT=4573`, `ANWC_LANDING_PORT=4576`, `ANWC_DASHBOARD_PORT=4577`, `ANWC_LAB_PORT=4578`: both exit 1 with the same 2 failures (N14), 93 passed, 4 not run; `studio-target-health` passed under both. `npm run demo` → 0; `npm run demo:cheat` → 0; `npm run demo:tools` → 0 (83 s).
+- **Not verified:** real-app runs (V5); CI on Linux until this lands on `main`.
+
 ## 2026-12-11 — V1: blame oracle (branch `tools2/v1-blame-oracle`)
 
 - **Oracle:** seeded fast-check corpus (`tests/property/blame-cases.ts`, 50 cases at default budget) served from `tests/fixtures/blame-corpus`; each in-page **decisive** `declaration-off` cause is checked by deleting its stylesheet line and re-running `inspect`. **Agreement: 81/81** decisive causes (`tests/browser/blame.property.spec.ts`, 46/50 generated layouts showed `CLIPPED_BY_ANCESTOR`). Redundant `white-space` contributing cause verified with the same delete-line oracle; `--pairs` budget exercised via `pairAttemptsReserved` and PROTOCOL §16 limit on pair **execution**.
 - **Commands (worktree `.worktrees/tools2-v1`, Windows 11, PowerShell, Node 24.23):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/blame.test.ts tests/unit/blame.property.test.ts` → exit 0 (11 tests); `npx playwright test tests/browser/blame.property.spec.ts` → exit 0 (2 passed, ~11.5 min); `npx playwright test tests/browser/blame.spec.ts` → exit 0 (2 passed).
 - **Not verified:** real-app blame (V5); pair trial execution (two removals before one re-measure); grid layouts with `?grid=1` against a one-line file delete (generator keeps `grid` off; see PROTOCOL §16).
-
-**Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
 ## 2026-12-11 — I1 integrate tools round 2 (branch `tools2/integration`, worktree `.worktrees/tools2-i1`)
 

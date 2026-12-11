@@ -148,6 +148,8 @@ test.describe('anwc capacity', () => {
   });
 
   test('lab capacity trials are not disturbed after engine fix', async () => {
+    // Four slots at every width, each a binary search of trials; under 6 parallel workers this exceeds 30 s.
+    test.setTimeout(240_000);
     const keys = ['plan-name', 'capacity-nonmono', 'capacity-cta', 'capacity-feature'];
     let disturbed = 0;
     let total = 0;
