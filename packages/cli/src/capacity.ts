@@ -321,13 +321,23 @@ async function measureTextCapacity(
 
   let high = Math.max(now + 1, 64);
   let coarse: Array<{ length: number; finding: boolean }> = [{ length: now, finding: baseline.finding }];
+  let firstFindingAt: number | null = null;
   while (high <= 4096) {
     const sample = await probe(high);
     coarse.push({ length: high, finding: sample.finding });
     if (hasFindingAtLength(coarse)) {
       return { status: 'non-monotonic', width, trial: sample.outcome.trial };
     }
-    if (sample.finding) break;
+    if (sample.finding) {
+      if (firstFindingAt !== null) {
+        high *= 2;
+        continue;
+      }
+      firstFindingAt = high;
+      high *= 2;
+      continue;
+    }
+    if (firstFindingAt !== null) break;
     high *= 2;
   }
   if (high > 4096 && !coarse[coarse.length - 1]!.finding) {
@@ -357,43 +367,77 @@ async function measureItemCapacity(
   captureEvidence: CaptureEvidence,
   slot: CapacityItemSlot,
   nodes: Measurement[],
+  baselineFindings: Finding[],
   width: number,
   runBroken: { value: boolean }
 ): Promise<CapacityWidthResult> {
   const scope = trialScopeNodeIds(slot.element.nodeId, nodes);
   const now = slot.instanceNodeIds.length;
-  const baseline = await runCapacityTrial(runner, scope, 'clone-instances', captureEvidence, {
-    kind: 'clone-instances',
-    siteId: slot.siteId,
-    count: 0
-  });
-  if (!baseline.trial.restored) runBroken.value = true;
-  if (!baseline.trial.evidenceComplete) return { status: 'unknown', width, reason: 'Capture was unsettled or incomplete.', trial: baseline.trial };
-  const itemFinding = (findings: Finding[]) => findings.find((finding) => slot.instanceNodeIds.includes(finding.nodeId)) ?? null;
-  const baseFinding = itemFinding(baseline.findings);
-  if (runBroken.value) return { status: 'unknown', width, reason: 'A trial could not restore the page.', trial: baseline.trial };
+  const itemFinding = (findings: Finding[]) => {
+    const scope = scopeNodeIds(slot.element.nodeId, nodes);
+    for (const finding of findings) {
+      if (slot.instanceNodeIds.includes(finding.nodeId)) return finding;
+      if (scope.has(finding.nodeId) && (finding.code === 'HORIZONTAL_OVERFLOW' || finding.code === 'CLIPPED_BY_ANCESTOR' || finding.code === 'TEXT_CLIPPED')) {
+        return finding;
+      }
+    }
+    return firstScopedFinding(findings, slot.element.nodeId, nodes);
+  };
+  const captureTrial: CapacityTrial = {
+    intervention: 'clone-instances',
+    restored: true,
+    disturbed: false,
+    evidenceComplete: captureEvidence.settled && captureEvidence.complete
+  };
+  if (!captureTrial.evidenceComplete) return { status: 'unknown', width, reason: 'Capture was unsettled or incomplete.', trial: captureTrial };
+  const alreadyOver = Boolean(itemFinding(baselineFindings));
 
-  let high = now + 1;
-  while (high <= now + 32) {
+  const probeExtra = async (extra: number) => {
     const sample = await runCapacityTrial(runner, scope, 'clone-instances', captureEvidence, {
       kind: 'clone-instances',
       siteId: slot.siteId,
-      count: high - now
+      count: extra
     });
-    if (!sample.trial.restored) return { status: 'unknown', width, reason: 'A trial could not restore the page.', trial: sample.trial };
-    if (itemFinding(sample.findings)) {
+    if (!sample.trial.restored) runBroken.value = true;
+    return { finding: Boolean(itemFinding(sample.findings)), sample };
+  };
+
+  const coarseTotals = [...new Set(
+    [now, now + 1, now + 2, now + 4, now + 8, now + 16, now + 32].filter((total) => total > 0 && total <= now + 32)
+  )].sort((a, b) => a - b);
+  const coarse: Array<{ length: number; finding: boolean }> = [{ length: now, finding: alreadyOver }];
+  for (const total of coarseTotals.filter((count) => count > now)) {
+    const stepped = await probeExtra(total - now);
+    if (runBroken.value) {
+      return { status: 'unknown', width, reason: 'A trial could not restore the page.', trial: stepped.sample.trial };
+    }
+    coarse.push({ length: total, finding: stepped.finding });
+    if (hasFindingAtLength(coarse)) {
+      return { status: 'non-monotonic', width, trial: stepped.sample.trial };
+    }
+  }
+
+  let high = now + 1;
+  while (high <= now + 32) {
+    const stepped = await probeExtra(high - now);
+    if (runBroken.value) {
+      return { status: 'unknown', width, reason: 'A trial could not restore the page.', trial: stepped.sample.trial };
+    }
+    if (stepped.finding) {
       const fits = Math.max(now, high - 1);
-      const confirm = await runCapacityTrial(runner, scope, 'clone-instances', captureEvidence, {
-        kind: 'clone-instances',
-        siteId: slot.siteId,
-        count: fits - now
-      });
-      const code = itemFinding(sample.findings)?.code ?? 'FINDING';
-      return { status: 'known', width, now, fits, findingCode: code, alreadyOver: Boolean(baseFinding), trial: confirm.trial };
+      const code = itemFinding(stepped.sample.findings)?.code ?? 'FINDING';
+      if (fits <= now) {
+        return { status: 'known', width, now, fits, findingCode: code, alreadyOver, trial: captureTrial };
+      }
+      const confirm = await probeExtra(fits - now);
+      if (runBroken.value) {
+        return { status: 'unknown', width, reason: 'A trial could not restore the page.', trial: confirm.sample.trial };
+      }
+      return { status: 'known', width, now, fits, findingCode: code, alreadyOver, trial: confirm.sample.trial };
     }
     high += 1;
   }
-  return { status: 'unknown', width, reason: 'No finding after 32 extra items.', trial: baseline.trial };
+  return { status: 'unknown', width, reason: 'No finding after 32 extra items.', trial: captureTrial };
 }
 
 function filterSlots(slots: CapacitySlot[], key?: string, nodeRef?: string, captureScopeValue?: string | null): CapacitySlot[] {
@@ -440,7 +484,7 @@ export async function capacityUrl(options: CapacityCommandOptions): Promise<Capa
           if (slot.kind === 'text') {
             byWidth.push(await measureTextCapacity(runner, captureEvidence, slot, snapshot.nodes, width, null, runBroken));
           } else if (slot.kind === 'items') {
-            byWidth.push(await measureItemCapacity(runner, captureEvidence, slot, snapshot.nodes, width, runBroken));
+            byWidth.push(await measureItemCapacity(runner, captureEvidence, slot, snapshot.nodes, snapshot.findings, width, runBroken));
           }
           measureMs += Math.round(performance.now() - widthStarted);
           if (runBroken.value) break;

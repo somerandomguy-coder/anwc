@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import './styles.css';
 
 /**
@@ -51,18 +51,37 @@ function buildLabel(words: string[], len: number): string {
   return text.slice(0, len);
 }
 
-function CapacityCase({ broken, len, items }: { broken: boolean; len: number; items: number }) {
+function NonMonoHeadline({ length }: { length: number }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  const words = 'Wrap then fit again here'.split(' ');
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.textContent = buildLabel(words, length);
+  }, [length]);
+  return <h3 className="capacity-nonmono" data-anwc-key="capacity-nonmono" ref={ref} />;
+}
+
+function CapacityCase({ broken, len, items, chips, nonmono }: { broken: boolean; len: number; items: number; chips: number; nonmono: number }) {
   const words = 'Start the annual Team plan'.split(' ');
   const pool = ['Projects', 'Reports', 'Approvals', 'Audit log', 'SSO', 'Priority support'];
+  const chipPool = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta'];
   const features = Array.from({ length: items }, (_, index) => pool[index % pool.length]!);
+  const chipItems = Array.from({ length: chips }, (_, index) => chipPool[index % chipPool.length]!);
   return <section className={`capacity-card ${broken ? 'tight' : ''}`} aria-label="Capacity">
     <h2 data-anwc-key="plan-name">Team</h2>
     <p className="capacity-price">$24</p>
+    <NonMonoHeadline length={nonmono} />
     <div className="cta-wrap">
       <button data-anwc-key="capacity-cta" data-anwc-expect="interactive">{buildLabel(words, len)}</button>
     </div>
     <ul className="capacity-features" aria-label="Features">
-      {features.map((name) => <li key={name}>{name}</li>)}
+      {features.map((name, index) => (
+        <li key={`${index}-${name}`} data-anwc-key={index === features.length - 1 ? 'capacity-feature' : undefined}>{name}</li>
+      ))}
+    </ul>
+    <ul className="capacity-chips" aria-label="Tags">
+      {chipItems.map((name, index) => (
+        <li key={`${index}-${name}`} data-anwc-key={index === chipItems.length - 1 ? 'capacity-chip' : undefined}>{name}</li>
+      ))}
     </ul>
   </section>;
 }
@@ -132,14 +151,23 @@ function App() {
     tag.textContent = `html { font-size: ${rootFont}% !important; }`;
     return () => tag?.remove();
   }, [rootFont]);
+  const capacityOnly = caseId === 'capacity';
   return <main className="lab" data-anwc-scenario={`tools-${caseId}-${broken ? 'broken' : 'healthy'}`}>
-    <h1>ANWC tools lab</h1>
-    <nav aria-label="Cases">{caseIds.map((id) => <a key={id} href={`/?case=${id}&variant=${broken ? 'broken' : 'healthy'}`}>{id}</a>)}<a href={`/?case=${caseId}&variant=${broken ? 'healthy' : 'broken'}`}>View {broken ? 'healthy' : 'broken'}</a></nav>
+    {!capacityOnly && <>
+      <h1>ANWC tools lab</h1>
+      <nav aria-label="Cases">{caseIds.map((id) => <a key={id} href={`/?case=${id}&variant=${broken ? 'broken' : 'healthy'}`}>{id}</a>)}<a href={`/?case=${caseId}&variant=${broken ? 'healthy' : 'broken'}`}>View {broken ? 'healthy' : 'broken'}</a></nav>
+    </>}
     {caseId === 'stacking-trap' && <StackingTrap broken={broken} onPay={() => setStatus('Payment started')} />}
     {caseId === 'band-clip' && <BandClip broken={broken} onPick={(plan) => setStatus(`${plan} plan chosen`)} />}
     {caseId === 'near-miss' && <NearMiss broken={broken} allowPrice={search.get('allow') === 'price'} />}
     {caseId === 'blame' && <BlameCard broken={broken} onPick={() => setStatus('Pro plan chosen')} />}
-    {caseId === 'capacity' && <CapacityCase broken={broken} len={Math.max(1, Number(search.get('len') ?? '30') || 30)} items={Math.max(1, Number(search.get('items') ?? '6') || 6)} />}
+    {caseId === 'capacity' && <CapacityCase
+      broken={broken}
+      len={Math.max(1, Number(search.get('len') ?? '30') || 30)}
+      items={Math.max(1, Number(search.get('items') ?? '2') || 2)}
+      chips={Math.max(1, Number(search.get('chips') ?? '2') || 2)}
+      nonmono={Math.max(1, Number(search.get('nonmono') ?? '12') || 12)}
+    />}
     {caseId === 'sticky' && <StickyScroll broken={broken} />}
     {caseId === 'text-scale' && <TextScaleNav broken={broken} />}
     <p id="status" role="status">{status}</p>

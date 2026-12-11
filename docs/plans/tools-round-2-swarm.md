@@ -28,6 +28,8 @@ npm run build
 
 Run Vitest and Playwright from PowerShell. Touch only each card's **Own** files in TOOLS_ROUND_2.md.
 
+| V2 | `tools2/v2-capacity-oracle` | **Done** (local) | Capacity oracle browser tests (`?len` / `?items`), disturbed 0%, unit 7 + browser 5; worktree `.worktrees/tools2-v2` |
+
 ## Status (coordinator ledger)
 
 | Card | Branch | State | Notes |
