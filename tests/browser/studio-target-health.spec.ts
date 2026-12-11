@@ -5,21 +5,32 @@ import { createServer as createHttpServer, type Server } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { startStudioServer, type StudioServerHandle } from '../../packages/cli/src/studio.js';
-import { ANWC_PORTS, dashboardOrigin, demoShopOrigin } from './ports.ts';
+import { EXAMPLE_TARGETS } from '../../packages/studio/src/data/targets.ts';
+import { dashboardOrigin } from './ports.ts';
 
 // P10: the studio checks the target before loading the live iframe.
 //
 // Preset URLs are fixed to the documented example ports (shop 4175, pricing 4176,
-// dashboard 4177). Whether 4175 is free depends on the machine, so the studio's
-// target probe is given a fetch that sends requests for the shop origin to a port
-// this test controls. Every other origin is fetched unchanged. The dashboard on
-// 4177 is one of this config's webServers, so it is always running during the suite.
+// dashboard 4177) and do not follow ANWC_*_PORT. Whether 4175 is free depends on the
+// machine, so the studio's target probe is given a fetch that sends requests for the
+// shop preset origin to a port this test controls. The dashboard preset origin is sent
+// to this suite's dashboard webServer, which may run on another port in a worktree
+// (ANWC_DASHBOARD_PORT); the browser's requests are rerouted the same way.
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const studioIndex = fileURLToPath(new URL('../../packages/cli/dist/studio/index.html', import.meta.url));
-const SHOP_ORIGIN = demoShopOrigin();
-const SHOP_START_COMMAND = `npm run dev -- --host 127.0.0.1 --port ${ANWC_PORTS.demoShop} --strictPort`;
-const DASHBOARD_ORIGIN = dashboardOrigin();
+const SHOP_ORIGIN = EXAMPLE_TARGETS.shop.origin;
+const SHOP_START_COMMAND = EXAMPLE_TARGETS.shop.startCommand;
+const DASHBOARD_ORIGIN = EXAMPLE_TARGETS.dashboard.origin;
+/** Where this suite's dashboard webServer really listens. */
+const DASHBOARD_SERVED = dashboardOrigin();
+
+/** Rewrites a preset origin to the origin that actually serves it in this run. */
+function served(raw: string, standInPort: number): string {
+  if (raw.startsWith(SHOP_ORIGIN)) return `http://127.0.0.1:${standInPort}${raw.slice(SHOP_ORIGIN.length)}`;
+  if (raw.startsWith(DASHBOARD_ORIGIN)) return `${DASHBOARD_SERVED}${raw.slice(DASHBOARD_ORIGIN.length)}`;
+  return raw;
+}
 
 /** A loopback port that nothing listens on: bind an ephemeral port, then release it. */
 async function closedPort(): Promise<number> {
@@ -52,8 +63,7 @@ test.describe('P10 studio target health', () => {
     shopStandInPort = await closedPort();
     const fetchFn: typeof fetch = (input, init) => {
       const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      const target = raw.startsWith(SHOP_ORIGIN) ? `http://127.0.0.1:${shopStandInPort}${raw.slice(SHOP_ORIGIN.length)}` : raw;
-      return fetch(target, init);
+      return fetch(served(raw, shopStandInPort), init);
     };
     studio = await startStudioServer({ port: 0, openBrowser: false, fetchFn });
   });
@@ -92,8 +102,14 @@ test.describe('P10 studio target health', () => {
 
   test('a preset whose app is running shows the live iframe and the sample-data badge', async ({ page }) => {
     const status = await (await fetch(`${studio.url}/api/target-status?url=${encodeURIComponent(`${DASHBOARD_ORIGIN}/`)}`)).json();
-    expect(status, 'the dashboard webServer on 4177 must be running').toMatchObject({ ok: true, reachable: true });
+    expect(status, `the dashboard webServer on ${DASHBOARD_SERVED} must be running`).toMatchObject({ ok: true, reachable: true });
 
+    if (DASHBOARD_SERVED !== DASHBOARD_ORIGIN) {
+      // The iframe loads the preset origin directly; serve it from this run's dashboard.
+      await page.route(`${DASHBOARD_ORIGIN}/**`, async (route) => {
+        await route.fulfill({ response: await route.fetch({ url: served(route.request().url(), 0) }) });
+      });
+    }
     await page.goto(studio.url);
     await page.getByTestId('preset-picker').selectOption('dashboard-outside-viewport');
 

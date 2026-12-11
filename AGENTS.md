@@ -58,7 +58,7 @@ Every `--format json` result (and all `check` output) is one `Envelope 0.1` on s
 
 | App | Port | Where it is set |
 | --- | --- | --- |
-| Demo shop (`examples/shop`) | 4175 | README, TESTING, `.claude/launch.json`, studio presets (`packages/studio/src/data/targets.ts`, `packages/cli/src/studio-presets.ts`); override `ANWC_DEMO_SHOP_PORT` in browser tests |
+| Demo shop (`examples/shop`) | 4175 | README, TESTING, `.claude/launch.json`, studio presets (`packages/studio/src/data/targets.ts`, `packages/cli/src/studio-presets.ts`). Fixed: presets do not follow `ANWC_*_PORT`, and `studio-target-health.spec.ts` reroutes preset origins instead |
 | Landing/pricing (`examples/landing`) | 4176 | defaults below; `ANWC_LANDING_PORT` |
 | Dashboard (`examples/dashboard`) | 4177 | defaults below; `ANWC_DASHBOARD_PORT` |
 | Tools lab (`examples/tools-lab`) | 4178 | defaults below; `ANWC_LAB_PORT` |

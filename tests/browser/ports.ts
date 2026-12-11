@@ -13,9 +13,7 @@ export const ANWC_PORTS = {
   shop: readPort('ANWC_SHOP_PORT', 4173),
   landing: readPort('ANWC_LANDING_PORT', 4176),
   dashboard: readPort('ANWC_DASHBOARD_PORT', 4177),
-  lab: readPort('ANWC_LAB_PORT', 4178),
-  /** Demo shop port (studio presets / `npm run dev`); Playwright shop uses `shop`. */
-  demoShop: readPort('ANWC_DEMO_SHOP_PORT', 4175)
+  lab: readPort('ANWC_LAB_PORT', 4178)
 } as const;
 
 export function shopOrigin(): string {
@@ -32,8 +30,4 @@ export function dashboardOrigin(): string {
 
 export function labOrigin(): string {
   return `http://127.0.0.1:${ANWC_PORTS.lab}`;
-}
-
-export function demoShopOrigin(): string {
-  return `http://127.0.0.1:${ANWC_PORTS.demoShop}`;
 }
