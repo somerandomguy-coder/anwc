@@ -6,6 +6,11 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-12-11 — R1: 0.2.0-alpha.0 prepared on `release/0.2.0-alpha.0` (not tagged)
+
+- Versions `0.1.0-alpha.0` → `0.2.0-alpha.0` in the eight package manifests, their `@anwc/*` dependencies, the studio badge and its test; `CHANGELOG.md` added. Not tagged, not merged to main, not published: the maintainer tags.
+- **Commands (Windows 11, PowerShell, Node 24.23):** `npm install` → 0; `npm run build` → 0; `npm run typecheck` → 0; `npm run pack:packages` → 0 (6 tarballs audited, `@anwc/cli` 57 files); `npx vitest run tests/unit/consumer.test.ts tests/unit/studio-server.test.ts tests/unit/doc-drift.test.ts` → 0 (3 files, 20 tests). Fresh project in a temp folder: the four tarballs install (exit 0) and `anwc capacity` with no URL prints its usage (exit 2). `anwc --help` is not a command (as in 0.1).
+
 ## 2026-12-11 — V5: round-2 tools on two real apps; 10 tool bugs fixed
 
 - **Apps (copies under `artifacts/real-apps/`, originals untouched):** the solar trading dashboard (Vite 6, React 18, Tailwind 3, 1,707 DOM nodes, every capture over the 1,500-node budget) and Almond desktop (`apps/desktop`: Vite 8, React 19, Tailwind 4, React Router, mock API outside Tauri, 155 nodes). Almond needs `--ready-selector 'ul.divide-y>li>a'`: without it 3 of 4 captures were "settled" at 79 nodes before the mock data arrived.
