@@ -4,8 +4,9 @@ import { access, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runCheckSuite, type StateManifest } from '../../packages/cli/src/index.js';
+import { shopOrigin } from './ports.ts';
 
-const baseUrl = 'http://127.0.0.1:4173';
+const baseUrl = shopOrigin();
 
 async function exists(path: string): Promise<boolean> {
   try { await access(path); return true; } catch { return false; }

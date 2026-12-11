@@ -6,6 +6,79 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-12-11 — Tools round 2 V1–V4 merged on `tools2/integration`, gates re-run
+
+- **Merged:** `tools2/v1-blame-oracle`, `v2-capacity-oracle`, `v3-try-oracle`, `v4-intervene-property` onto `06b9a99` (conflicts only in STATUS, HISTORY, `package.json` scripts and one capacity spec import).
+- **Fixed (BUG_LEDGER N12–N14):** `doc-drift.test.ts` did not list `contract` (unit gate red since T6); the studio target-health spec followed `ANWC_*_PORT` although the presets are fixed; the blame property spec left its tracked fixture modified; after V2 the sweep healthy control asserted an exact breakpoint list and the capacity disturbed-share test exceeded 30 s with 6 workers.
+- **Independent gate run (Windows 11, PowerShell, Node 24.23, worktree `.worktrees/tools2-i1`, `CI=1` for Playwright):** `npm run build` → 0; `npm run typecheck` → 0; `npm run test:unit` → 0 (48 files, 580 tests); `npm run test:browser` → 0 (99 passed, 13.5 min) after the fixes. Before the sweep/capacity fixes the suite was run twice, with default ports and with `ANWC_SHOP_PORT=4573`, `ANWC_LANDING_PORT=4576`, `ANWC_DASHBOARD_PORT=4577`, `ANWC_LAB_PORT=4578`: both exit 1 with the same 2 failures (N14), 93 passed, 4 not run; `studio-target-health` passed under both. `npm run demo` → 0; `npm run demo:cheat` → 0; `npm run demo:tools` → 0 (83 s).
+- **Not verified:** real-app runs (V5); CI on Linux until this lands on `main`.
+
+## 2026-12-11 — V1: blame oracle (branch `tools2/v1-blame-oracle`)
+
+- **Oracle:** seeded fast-check corpus (`tests/property/blame-cases.ts`, 50 cases at default budget) served from `tests/fixtures/blame-corpus`; each in-page **decisive** `declaration-off` cause is checked by deleting its stylesheet line and re-running `inspect`. **Agreement: 81/81** decisive causes (`tests/browser/blame.property.spec.ts`, 46/50 generated layouts showed `CLIPPED_BY_ANCESTOR`). Redundant `white-space` contributing cause verified with the same delete-line oracle; `--pairs` budget exercised via `pairAttemptsReserved` and PROTOCOL §16 limit on pair **execution**.
+- **Commands (worktree `.worktrees/tools2-v1`, Windows 11, PowerShell, Node 24.23):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/blame.test.ts tests/unit/blame.property.test.ts` → exit 0 (11 tests); `npx playwright test tests/browser/blame.property.spec.ts` → exit 0 (2 passed, ~11.5 min); `npx playwright test tests/browser/blame.spec.ts` → exit 0 (2 passed).
+- **Not verified:** real-app blame (V5); pair trial execution (two removals before one re-measure); grid layouts with `?grid=1` against a one-line file delete (generator keeps `grid` off; see PROTOCOL §16).
+
+## 2026-12-11 — I1 integrate tools round 2 (branch `tools2/integration`, worktree `.worktrees/tools2-i1`)
+
+- **Merged:** `tools2/t0-intervention-engine`, `t1-blame`, `t2-capacity`, `t3-try`, `t4-sweep-axes` on W0 (`23e32e9`). T2/T3 conflicts kept all tools-lab cases, CLI commands, PROTOCOL §15–18, and demo steps; `intervene.ts` uses T1 `watch.clear()`, 4-frame wait and `__name` shim (§2.4, D1/D2).
+- **Gates (PowerShell, Node 24, this worktree):** `npm run build` → 0; `npm run typecheck` → 0; `npm run test:unit` → 0 (569 tests); `ANWC_LAB_PORT=4278 npm run test:browser` → 0 (86 tests; plain `4178` failed 2 explain/sweep tests while another worktree served tools-lab — F1); `npm run demo` → 0; `npm run demo:cheat` → 0; `npm run demo:tools` → 0.
+- **D1:** `anwc capacity` on `?case=capacity` (`--widths 390,768`): 28 trials, **0 disturbed** (0% share).
+- **Not verified:** fast-forward `main`, push, CI; oracles V1–V3; real-app V5.
+
+## 2026-12-11 — T6: `anwc contract learn|check` merged into `tools2/integration`
+
+- **Built:** LayoutContract 0.1 ([PROTOCOL §19](PROTOCOL.md)): `anwc contract learn URL --output FILE` infers geometric relations that hold at every measured width; `anwc contract check URL FILE` reports broken relations with width ranges (bisection via `packages/cli/src/sweep-range.ts`). `packages/cli/src/contract.ts`, `packages/protocol/src/contract.ts` and `contract-text.ts`; tools-lab `band-clip` with `demo:contract` / `demo:tools` step 6.
+- **Integration:** Rebasing `tools2/t6-contract` (`9702afd`) onto `tools2/integration` at `6e0c3d1` replayed only the contract commit (`cb5b7de`); conflicts in `AGENTS.md`, `PROTOCOL.md`, `output.ts` and `demo-tools.mjs` kept T0–T4 commands plus contract; `ENVELOPE_COMMANDS` includes `capacity`, `try` and `contract`.
+- **Commands (Windows 11, PowerShell, worktree `.worktrees/tools2-t6`, after rebase):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/contract.test.ts` → exit 0 (6 tests); `npx playwright test tests/browser/contract.spec.ts` → exit 0 (2 passed, ~23 s).
+- **Not verified:** `npm run test:integration`; real-app run; relation-level oracle beyond the band-clip seeded case.
+
+## 2026-12-11 — V2 capacity oracle (branch `tools2/v2-capacity-oracle`, worktree `.worktrees/tools2-v2`)
+
+- **Oracle:** tools-lab `?case=capacity` browser checks `?len=N` / `?items=N` clean and reported code at N+1 for the CTA and feature list at 390 px and 768 px; `capacity-nonmono` headline slot for non-monotonic behaviour (coarse valley detection unit-tested; lab CSS is monotonic at those widths so CLI reports `known` there).
+- **Disturbed:** 0% (0 disturbed trials across per-slot capacity runs for `plan-name`, `capacity-nonmono`, `capacity-cta`, `capacity-feature`).
+- **Commands (Windows 11, PowerShell, Node 24, `ANWC_LAB_PORT=4278`):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/capacity.test.ts` → exit 0 (7 tests); `npx playwright test tests/browser/capacity.spec.ts --workers=1` → exit 0 (5 tests).
+- **Engine fixes:** item-capacity baseline without `clone-instances` count 0; scoped `HORIZONTAL_OVERFLOW` / clip findings on list slots; extended text coarse scan after the first finding.
+
+## 2026-12-11 — V3 try oracle (branch `tools2/v3-try-oracle`, worktree `.worktrees/tools2-v3`)
+
+- **Oracle:** For each plan edit on tools-lab `band-clip` (`white-space: normal`, `css-off` on `.band .tier { overflow: hidden }`, `add-css:".tier button { min-width: 0 }"`, `class-off` of `band` on the tiers section), disposable-copy before/after `sweep` agreed with in-page `try` on resolved and introduced ranges within 1 px — **4/4 edits, 0 mismatches**.
+- **CLASS_NOT_GENERATED:** `class-on` with `__anwc_not_generated__` refused with `kind` `CLASS_NOT_GENERATED` (browser oracle test).
+- **Commands (Windows 11, PowerShell, Node 24, worktree `.worktrees/tools2-v3`):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/try.test.ts tests/unit/try-file-edit.test.ts tests/unit/try-class-not-generated.test.ts` → exit 0 (6 tests); `npx playwright test tests/browser/try-oracle.spec.ts` → exit 0 (2 tests, ~1.3 min); `npm run demo:try` → exit 0.
+- **Mismatches:** none recorded.
+
+## 2026-12-11 — V4: intervene restore property and remeasure budget (branch `tools2/v4-intervene-property`)
+
+- **Replaced** the unit-only `intervene.property` fixture check (D3) with a fast-check browser property over tools-lab and shop healthy cases (`style-set`, `class-off`, `clone-instances`, `declaration-off` plus isolated `text-set`), asserting `restoreVerified` and before/after equality; unit test guards the restore chain `unknown` path when the chain is already broken.
+- **Remeasure budget:** 50 scoped nodes on tools-lab (`ANWC_REMEASURE_50_NODES_MS=4.80` best of 5 samples on this machine); gate fails above 50 ms.
+- **Commands (Windows 11, PowerShell, worktree `.worktrees/tools2-v4`, `ANWC_*_PORT` 5373–5378, `CI=1`):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/intervene.test.ts tests/unit/intervene.property.test.ts` → exit 0, 5/5; `npx playwright test tests/browser/intervene.spec.ts tests/browser/intervene.property.spec.ts --workers=1` → exit 0, 7/7 (~25 s).
+- **Not verified:** full `npm run test:integration`; soak at `ANWC_PROPERTY_SCALE>1`; real-app runs.
+
+## 2026-12-11 — T4: `sweep --axis scroll|text-scale` (worktree `.worktrees/tools2-t4`)
+
+- **Built:** Sweep 0.2 ([PROTOCOL §13](PROTOCOL.md)): `--axis scroll` sweeps document `scrollY` at a fixed viewport (pointer findings and `OUTSIDE_VIEWPORT` only); `--axis text-scale` sweeps root `font-size` percent on `html` (default 100–300%). Grid/bisection helpers live in `packages/cli/src/sweep-range.ts` (axis position in `WidthObservation.width`). Seeded tools-lab `?case=sticky` and `?case=text-scale` with healthy controls; `demo:tools` steps 2b and 2c.
+- **Oracles:** scroll band midpoint and start edge via fresh load with `?scrollY=`; text-scale via `?rootFont=` on the Docs nav link.
+- **Commands (Windows 11, PowerShell, Node 24.18):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/sweep.test.ts` → exit 0 (20 tests); `npx playwright test tests/browser/sweep.spec.ts` → exit 0 (6 passed, ~25 s; needs tools-lab on 4178 or Playwright webServers); `node scripts/demo-tools.mjs sweep` → exit 0.
+- **Not verified:** real-app run; browser zoom vs root font-size; scroll end-edge oracle when the band ends at max scroll.
+
+## 2026-12-11 — T2 `anwc capacity` on T0 (branch `tools2/t2-capacity`)
+
+- **Built:** `anwc capacity` (Capacity 0.1, [PROTOCOL §17](PROTOCOL.md)), rebased onto `tools2/t0-intervention-engine`; trials use `TrialRunner` / `runTrial` from [PROTOCOL §15](PROTOCOL.md). Tools-lab keeps `?case=capacity` with `?len=` / `?items=` alongside the T1 `?case=blame` stub; `npm run demo:capacity`.
+- **Commands (worktree `.worktrees/tools2-t2`, PowerShell, tools-lab on 4178 from this worktree):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/capacity.test.ts tests/unit/doc-drift.test.ts tests/unit/intervene.test.ts` → exit 0 (16 tests); `npx playwright test tests/browser/capacity.spec.ts tests/browser/intervene.spec.ts --workers=1` → exit 0 (5 tests); `npm run demo:capacity` → exit 0.
+- **Not verified:** real-app run, full item-capacity oracle, `npm run test:integration`.
+
+## 2026-12-11 — T3 `anwc try` on T0 (worktree `tools2/t3-try`)
+
+- **Built:** Try 0.1 ([PROTOCOL §18](PROTOCOL.md)) rebased onto `tools2/t0-intervention-engine` (`bf46c0d`); predict-mode `class-off` and `css-off` use `packages/cli/src/intervene.ts` (`add-css`, `css:` and `class-on` stay try-local). `packages/protocol/src/try.ts`, shared range helpers in `packages/cli/src/sweep-range.ts`, `demo:try` on tools-lab `band-clip`, envelope command `try`.
+- **Commands (Windows 11, PowerShell, Node 24.18, `.worktrees/tools2-t3`):** `npm install` → exit 0; `npm run build` → exit 0; `npm run typecheck` → exit 0; `npx vitest run tests/unit/sweep.test.ts tests/unit/try.test.ts` → exit 0 (23 tests: sweep 19, try 4); `npx playwright test tests/browser/try.spec.ts --workers=1` → exit 0 (1 test, 12–15 s; first run failed once on the overflow resolved assertion, second run passed).
+- **Not verified:** disposable-copy oracle sweep vs try range agreement; `npm run test:integration`; paired-agent cost claims.
+
+## 2026-12-11 — T0 intervention engine
+
+- **Branch:** `tools2/t0-intervention-engine` (worktree `.worktrees/tools2-t0`). Own: `remeasure`, `intervene` protocol/CLI helpers, unit and browser tests; [PROTOCOL §15](PROTOCOL.md) Trial 0.1.
+- **Commands (Windows 11, PowerShell, worktree, Node from repo):** `npm install` → exit 0; `npm run build` → exit 0; `npm run typecheck` → exit 0; `npx vitest run tests/unit/intervene.test.ts tests/unit/intervene.property.test.ts` → exit 0 (5 tests); `npx playwright test tests/browser/intervene.spec.ts --workers=1` → exit 0 (3 tests) with the shop dev server on 4173 from this worktree (reused; other webServer ports may still be occupied).
+- **Not verified:** 15 ms remeasure budget on tools-lab (50 nodes); `declaration-off` / `class-off` / `clone-instances` browser oracles; `npm run test:integration`; paired-agent cost claims.
+
 ## 2026-12-11 — Agent board: agents hand work to each other
 
 - **What:** `npm run board` (`scripts/agents/board.mjs`) is a file-based task board and inbox shared by every worktree (`.agents/board/`, git-ignored). `npm run board:dispatch` (`scripts/agents/dispatch.mjs`) starts a headless worker on the next ready task, in its own worktree with its own ports, using only the commands and permissions in a git-ignored `.agents/workers.json` (the example is `scripts/agents/workers.example.json`). Tasks W0, I1, V1–V5, T5, T6 and R1 from [the review](plans/tools-round-2-review.md) are in `docs/plans/tools-round-2-tasks.json`. Usage: [AGENT_BOARD](AGENT_BOARD.md).
@@ -14,7 +87,7 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 ## 2026-12-11 — Tools round 2 planned: experiments on the page
 
-- **Plan:** [TOOLS_ROUND_2](TOOLS_ROUND_2.md). Theme: ANWC changes one thing on the page, re-measures with the same rules, restores, and reports the difference. Cards: T0 intervention engine, T1 `blame` (which declarations or classes cause a finding), T2 `capacity` (characters and list items a slot holds per width), T3 `try` (an edit's resolved and introduced findings by width range, before the edit), T4 `sweep --axis scroll|text-scale`, T5 demo and docs, T6 learned layout contracts (`contract learn|check`). Nothing is built.
+- **Plan:** [TOOLS_ROUND_2](TOOLS_ROUND_2.md). Theme: ANWC changes one thing on the page, re-measures with the same rules, restores, and reports the difference. Cards: T0 intervention engine, T1 `blame` (which declarations or classes cause a finding), T2 `capacity` (characters and list items a slot holds per width), T3 `try` (an edit's resolved and introduced findings by width range, before the edit), T4 `sweep --axis scroll|text-scale` (built 2026-12-11), T5 demo and docs, T6 learned layout contracts (`contract learn|check`). T0–T3 and T6 remain unbuilt.
 - **Prior art** (searched 2026-12-11, sources in the plan): Ply (UIST 2018) deletes CSS properties to find visually relevant ones for learners; Layout Dr, XFix, IFix and ReDeFix search for repairs; Polypane Content chaos and Storybook Range Controls stress text for a person to look at; SeeSS and CILLA map CSS change impact; ReDeCheck compares versions across widths. None reports the declarations causing a specific defect with effect sizes, a measured text capacity, or a findings diff for an edit not yet made. Galen checks hand-written relational specs; Mockdown infers constraints to synthesise layouts; Windup, WebPilot, Playwright's Generator agent and Cypress `cy.prompt()` already turn plain English into tests, so plain-language checks were deferred. Time axis dropped (rare, flaky).
 - **Spike** (`artifacts/spike-blame.mjs`, git-ignored, not product code): on tools-lab `band-clip` at 700x900, removing each matched declaration with CDP `CSS.setStyleTexts` and restoring it: 16 trials in 141 ms, all restored. 4 declarations each removed the 32.8 px clip (`white-space: nowrap`, `overflow: hidden`, `display: grid`, `grid-template-columns`), 4 reduced it (to 4.1, 10.8, 16.8 and 20.8 px), 1 made it worse (`border: 0`, 36.8 px), 7 had no effect. At 1000 px the clip is 0. Command: `node artifacts/spike-blame.mjs 700` → exit 0, against `vite examples/tools-lab --port 4178`. One case on one machine: feasibility only.
 

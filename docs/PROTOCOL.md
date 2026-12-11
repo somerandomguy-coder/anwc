@@ -304,7 +304,7 @@ type Envelope<T> =
   | { version: '0.1'; ok: true; command: Command; data: T }
   | { version: '0.1'; ok: false; command: Command; error: EnvelopeError };
 
-type Command = 'inspect' | 'check' | 'diff' | 'report' | 'doctor' | 'studio' | 'explain' | 'sweep' | 'align' | 'unknown'; // 'unknown': first argument is not a command
+type Command = 'inspect' | 'check' | 'diff' | 'report' | 'doctor' | 'studio' | 'explain' | 'sweep' | 'align' | 'blame' | 'capacity' | 'try' | 'unknown'; // 'unknown': first argument is not a command
 
 type EnvelopeError = {
   code: ErrorCode;
@@ -333,8 +333,12 @@ Empty optional fields are omitted, never `null`. `data` is always present when `
 | `check` (always JSON) | CheckRunResult 0.1 (with P03 verdicts, §9) |
 | `doctor --json` / `doctor --format json` | DoctorResult 0.1 |
 | `explain --format json` | Explain 0.1 (§12) |
-| `sweep --format json` | Sweep 0.1 (§13) |
+| `sweep --format json` | Sweep 0.2 (§13) |
+| `try --format json` | Try 0.1 (§18) |
 | `align --format json` | Align 0.1 (§14) |
+| `blame --format json` | Blame 0.1 (§16) |
+| `capacity --format json` | Capacity 0.1 (§17) |
+| `contract learn|check --format json` | LayoutContract 0.1 learn/check (§19) |
 
 **Findings and verdicts are data.** A capture with findings, a `check` with failed checkpoints, a `diff` that is not `verified-repair` and an unhealthy `doctor` are all `ok:true`; only the exit code reports the gate (§5 and below).
 
@@ -359,7 +363,7 @@ An unsettled or incomplete Snapshot is **not** `NOT_SETTLED`: it is `ok:true` da
 
 ### Retry safety
 
-`retry:"safe"` appears only where re-running cannot duplicate an effect: every `INVALID_USAGE` (nothing ran), and every error from `inspect`, `report`, `diff`, `doctor`, `studio`, `explain`, `sweep` and `align` (read-only for the app; `--output` rewrites the same path; `explain` overrides styles and `sweep` resizes only inside their own throwaway browser context). `check` replays declared clicks and fills against a live app, so its non-usage errors are `retry:"unknown"`. Nothing is `unsafe` today. `retry` answers "is it safe to re-run?"; `recovery.retryable` answers "may an unchanged re-run succeed?".
+`retry:"safe"` appears only where re-running cannot duplicate an effect: every `INVALID_USAGE` (nothing ran), and every error from `inspect`, `report`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`, `blame`, `capacity`, `try` and `contract` (read-only for the app; `--output` rewrites the same path; `explain` and `blame` override styles only inside their throwaway browser context; `sweep`, `try` and `contract` resize or edit only inside their own browser context; `capacity` edits text or clones siblings only inside its own throwaway browser context). `check` replays declared clicks and fills against a live app, so its non-usage errors are `retry:"unknown"`. Nothing is `unsafe` today. `retry` answers "is it safe to re-run?"; `recovery.retryable` answers "may an unchanged re-run succeed?".
 
 ### Exit codes
 
@@ -368,9 +372,9 @@ An unsettled or incomplete Snapshot is **not** `NOT_SETTLED`: it is `ok:true` da
 | 0 | `ok:true`, no gate failed |
 | 1 | `ok:false` with a code other than `INVALID_USAGE`; or `ok:true` with a failed gate: `inspect --fail-on` or `sweep --fail-on` threshold met, `check` `passedAll:false` (with `--baseline`: `baseline.repairVerified:false`), `diff` verdict other than `verified-repair`, `doctor` `ok:false` |
 | 2 | `ok:false`, `INVALID_USAGE` (envelope still printed in JSON mode) |
-| 3 | `inspect`, `explain`, `sweep`, `align`: `ok:true`, but coverage incomplete or readiness unsettled (for `sweep`: at any measured width); takes precedence over `--fail-on` |
+| 3 | `inspect`, `explain`, `sweep`, `align`, `blame`, `capacity`, `try`, `contract`: `ok:true`, but coverage incomplete or readiness unsettled (for `sweep`, `try` and `contract`: at any measured width; for `try` also when restore is not proven; for `blame`: a trial did not restore or evidence is incomplete; for `capacity`: baseline capture unsettled/incomplete or a trial could not restore); takes precedence over `--fail-on` |
 
-`explain` and `align` have no gate: an unexplained finding or a near-miss is data and never exits 1.
+`explain`, `align`, `blame`, `capacity`, `try` and `contract` have no finding gate: an unexplained finding, a near-miss, an inconclusive ablation, an unknown capacity width, or unsettled try evidence is data and never exits 1 by itself.
 
 Exit 3 is kept from Phase 3 so CI cannot read unsettled evidence as a clean pass. `--fail-on` keeps working: it changes only the exit code, never `ok`.
 
@@ -546,23 +550,29 @@ type ExplainResult = {
 
 An `explained` finding always has a model that agrees with the hit test (schema-enforced). What-ifs are measured overrides in a throwaway page, not repairs; only `check --baseline` verifies a repair (§9). Paint is not measured. Exit 0, or 3 when the capture was incomplete or unsettled.
 
-## 13. Exact width ranges: Sweep 0.1
+## 13. Exact ranges: Sweep 0.2
 
-`anwc sweep URL [--from 320] [--to 1920] [--step 16] [--height 900] [--fail-on error|warning|none]` opens one page, then for every width on the grid (`from`, every `step`, and `to`) resizes the viewport and runs one capture with the nine rules. Executable schema: `packages/protocol/src/sweep.ts`. Command and pure range logic: `packages/cli/src/sweep.ts` (`sweepWidths`, `buildSweepFindings`, `mediaChanges`).
+`anwc sweep URL [--axis width|scroll|text-scale] [--from N] [--to N|auto] [--step N] [--width PX] [--height PX] [--fail-on error|warning|none]` opens one page and runs captures on a grid (`from`, every `step`, and `to`), then bisects every change to 1 px (or 1 unit on `text-scale`). Default `axis` is `width`. Executable schema: `packages/protocol/src/sweep.ts`. Pure grid and bisection: `packages/cli/src/sweep-range.ts` (`gridWidths`, `sweepWidths`, `buildSweepFindings`, `mediaChanges`; re-exported from `packages/cli/src/sweep.ts`). Axis-specific capture setup (resize, scroll, root font-size) lives in `sweep.ts`. Sweep 0.1 JSON is the same shape with `schemaVersion: '0.1'`, no `axis` field, and `measuredWidths` always viewport widths; readers should default missing `axis` to `width`.
 
-- **Narrowing.** Between two neighbouring measured widths where a finding is measured present at one and measured absent at the other, the sweep bisects until the change lies between two widths 1 px apart.
-- **Incomplete evidence.** An unsettled capture proves nothing. An incomplete capture (for example one that hit the node budget on a large page) proves the findings it reports, but a finding's absence only when its node was measured in full. A width that cannot show a finding absent is never counted as clean for it and stops narrowing next to it.
-- **Identity.** A finding is followed across widths by `code` and node id (`key: "CODE|node:n15"`); node ids are stable inside one document.
-- **Ranges.** Each finding gets maximal ranges of measured widths where it is present. An edge is `exact` when the outside neighbour (`outside`) is 1 px away, was settled and complete, and lacked the finding. At the sweep limits `outside` is null.
-- **Breakpoints.** Every width-based `@media` condition in the page's readable stylesheets is evaluated with `matchMedia` at each capture, and every change between two measured widths is narrowed to 1 px by resizing alone (no capture). An exact edge where a condition changes names it, with its line for Vite-injected CSS files.
-- **Cost.** Grid captures plus about log2(step) captures per edge. At most 1,000 grid widths per run.
+- **Width (default).** Resizes the viewport across `--from`..`--to` and runs all nine rules at each width. `--height` fixes the viewport height. Media-query breakpoints are attributed as in 0.1.
+- **Scroll.** Fixes the viewport (`--width`, default 390; `--height`, default 900) and steps `scrollY` on the document scroller from `--from` (default 0) to `--to` (default `auto`, the page's maximum scroll after load). Reports pointer findings (`POINTER_BLOCKED_AT_SAMPLES`, `POINTER_PARTIALLY_BLOCKED`) and `OUTSIDE_VIEWPORT` only. Nested scroll containers are not swept.
+- **Text-scale.** Fixes the viewport and sets `html { font-size: N% }` from `--from` (default 100) to `--to` (default 300). This is root font sizing (WCAG 1.4.4 style), not browser zoom; px-sized text can differ from real zoom. All nine rules run at each percent.
+- **Narrowing.** Between two neighbouring measured positions where a finding is measured present at one and measured absent at the other, the sweep bisects until the change lies between two positions 1 px (or 1 percent) apart.
+- **Incomplete evidence.** An unsettled capture proves nothing. An incomplete capture proves the findings it reports, but a finding's absence only when its node was measured in full. A position that cannot show a finding absent is never counted as clean for it and stops narrowing next to it.
+- **Identity.** A finding is followed by `code` and node id (`key: "CODE|node:n15"`).
+- **Ranges.** Each finding gets maximal ranges where it is present. An edge is `exact` when the outside neighbour (`outside`) is 1 unit away, was settled and complete, and lacked the finding. At the sweep limits `outside` is null.
+- **Breakpoints.** On the width axis only: width-based `@media` conditions are evaluated with `matchMedia` at each capture, and changes are narrowed by resizing alone.
+- **Cost.** Grid captures plus about log2(step) captures per edge. At most 1,000 grid positions per run.
 
 ```ts
 type SweepResult = {
-  schemaVersion: '0.1'; kind: 'sweep'; url: string; height: number; range: { from: number; to: number }; step: number;
-  measuredWidths: number[]; unsettledWidths: number[]; incompleteWidths: number[];
+  schemaVersion: '0.2'; kind: 'sweep'; axis: 'width' | 'scroll' | 'text-scale';
+  viewportWidth?: number;   // fixed viewport width on scroll and text-scale axes
+  url: string; height: number; range: { from: number; to: number }; step: number;
+  measuredWidths: number[];   // position along the axis (px width, scrollY, or root font-size %)
+  unsettledWidths: number[]; incompleteWidths: number[];
   findings: Array<{ key: string; code: string; severity: 'error' | 'warning' | 'info'; target: Element;
-    ranges: Array<{ from: number; to: number; start: Edge; end: Edge }>;   // Edge = { width, outside: number | null, exact, breakpoint: Breakpoint | null }
+    ranges: Array<{ from: number; to: number; start: Edge; end: Edge }>;
     presentAt: number; worst: { width: number; measure: string; value: number } | null; message: string }>;
   breakpoints: Array<{ query: string; changesAt: number; location: { file; line; column; status; method } | null }>;
   summary: { captures: number; findings: number; evidenceComplete: boolean };
@@ -570,7 +580,7 @@ type SweepResult = {
 };
 ```
 
-Not measured: a defect that appears and disappears between two grid widths (use `--step 1`), anything that depends on reloading at a width (the page is resized, not reloaded), heights other than `--height`, container queries. Exit 3 when any width was unsettled or incomplete, else 1 when a finding meets `--fail-on`, else 0.
+Not measured on width: a defect only between two grid widths (use `--step 1`), reload-dependent layout, container queries. Not measured on scroll: nested scrollers, rules other than pointer and `OUTSIDE_VIEWPORT`. Not measured on text-scale: browser zoom. Exit 3 when any position was unsettled or incomplete, else 1 when a finding meets `--fail-on`, else 0.
 
 ## 14. Near-miss alignment: Align 0.1
 
@@ -595,3 +605,111 @@ type AlignResult = {
 ```
 
 A near-miss is a measured offset plus an inference that it was meant to be zero; ANWC does not know the design. Siblings only, one viewport and one state, layout boxes and text-line boxes rather than painted pixels. Exit 0, or 3 when the capture was incomplete or unsettled.
+
+## 15. Scoped interventions: Trial 0.1
+
+Shared engine for `blame`, `capacity` and `try` (not a user-facing command yet). One intervention applies a throwaway change, re-measures a scoped node set with the same rules as `capture`, restores, and records whether the page returned to the before state. Executable schema: `packages/protocol/src/intervene.ts`. Runtime: `remeasure` in `packages/runtime/src/remeasure.ts` (also on `window.__ANWC__.explain`). Orchestration: `packages/cli/src/intervene.ts`.
+
+- **Interventions.** `declaration-off` (CDP `CSS.setStyleTexts`), `class-off` (every `data-anwc-site` instance), `style-set` (inline `!important`), `text-set`, `clone-instances` (append N clones after the last sibling of a site).
+- **Observations.** `before`, optional `after`, optional `restored`: each is `{ nodes, findings }` where findings are from `diagnose` on the scoped nodes only.
+- **Restore proof.** `restoreVerified` is false when geometry or findings after restore differ from `before`; that run marks later trials `unknown`.
+- **React safety.** `disturbed` when a `MutationObserver` sees the framework undo a DOM change during the trial (class and structural mutations; inline `style` from `style-set` is ignored).
+
+```ts
+type Trial = {
+  schemaVersion: '0.1';
+  intervention: { kind: 'declaration-off' | 'class-off' | 'style-set' | 'text-set' | 'clone-instances'; /* … */ };
+  nodeIds: string[];
+  before: { nodes: Measurement[]; findings: Finding[] };
+  after: { nodes: Measurement[]; findings: Finding[] } | null;
+  restored: { nodes: Measurement[]; findings: Finding[] } | null;
+  restoreVerified: boolean | null;
+  disturbed: boolean;
+  status: 'measured' | 'disturbed' | 'restore-failed' | 'unknown' | 'apply-failed';
+  timingsMs: { before: number; apply: number; after: number; restore: number; verify: number; total: number };
+  limitations: string[];
+};
+```
+
+## 16. Cause by ablation: Blame 0.1
+
+`anwc blame URL [--finding ID | --key KEY] [--viewport WxH] [--pairs] [--format text|json]` captures the page once, then for each actionable finding (default: every error and warning finding that is not acknowledged) runs [§15](#15-scoped-interventions-trial-01) trials: `declaration-off` or `class-off` for author rules, and `style-set` for inline author declarations. Each trial re-measures with the same diagnostic rules as `capture`, restores, and proves restore. Executable schema: `packages/protocol/src/blame.ts`. Command: `packages/cli/src/blame.ts`.
+
+- **Candidates.** Author declarations matched on the finding's node, ancestors up to the deciding box, flex or grid siblings, pointer blockers, and single-class utility rules mapped to the element's JSX line like explain.
+- **Verdicts.** `decisive` removes the finding; `contributing` and `protective` change its magnitude (clip px, overflow px, blocked samples, line budget); `no-effect` is counted only. Every decisive cause reports **collateral**: how many other elements moved more than 1 px and which other finding codes appeared or disappeared.
+- **Restore.** When restore does not return to the before capture, the trial is `restore-failed` and the rest of that finding's run is `unknown`. `--pairs` reserves an n-choose-2 trial budget when no single removal is decisive (`pairsAttempted`); **pair trial execution** (two removals before one re-measure) is not implemented yet, so a redundant contributing cause such as `white-space` when `overflow` is already decisive never receives a pair trial.
+- **Not a repair.** Blame only removes existing lines; it never proves a real edit (only `check --baseline` does).
+
+```ts
+type BlameResult = {
+  schemaVersion: '0.1'; kind: 'blame'; url: string; viewport: { width; height };
+  captureId: string; captureScope: string | null; evidence: { settled: boolean; complete: boolean };
+  reports: Array<{
+    findingId: string; findingRef: string | null; code: string; target: Element; viewport; evidenceLine: string;
+    decisive: Cause[]; contributing: Cause[]; protective: Cause[]; noEffectCount: number; pairsAttempted: number; evidenceUnsettled: boolean;
+  }>;
+  summary: { findings: number; decisive: number; trials: number; unknownTrials: number };
+  limitations: string[]; timingsMs: { capture: number; blame: number; total: number };
+};
+```
+
+Exit 0 when evidence is complete and every trial restored cleanly, else 3. Blame is data: an unexplained decisive set never fails exit 1.
+
+## 17. How much fits: Capacity 0.1
+
+`anwc capacity URL [--widths 390,768,1440 | --from 320 --to 1920] [--key KEY | --node REF] [--height 900]` opens one page, discovers text and `.map()` list slots, then at each width lengthens the slot's text (repeating its own words) or clones list instances until a finding appears in scope. Executable schema: `packages/protocol/src/capacity.ts` (`capacityResultSchema`). Command: `packages/cli/src/capacity.ts`; trials use `TrialRunner` from [§15](#15-scoped-interventions-trial-01).
+
+**Default slots:** elements with a source line and own text that are an interactive label, declare `data-anwc-expect` or `data-anwc-max-lines`, or are a heading; and source sites rendered two or more times as siblings (a `.map()` list). `--key` or `--node` (capture-scoped ref, §10) limits the run.
+
+**Measured:** for each slot and width, binary search on character count (or item clones) with a coarse scan for non-monotonic behaviour. N is confirmed clean and N+1 not. Trials record whether the DOM intervention was restored and whether React disturbed it (`capacityTrialSchema`, a summary of Trial 0.1 fields). An unbreakable-word row repeats one character without spaces.
+
+**Text output** lists `now`, `fits` per width, the first finding code past the limit, and `already over` when the live page already exceeds the fit.
+
+Exit 0 when the baseline capture is settled and complete and every trial restored; 3 when evidence was incomplete, unsettled, or a restore could not be proven. Results are not repairs; only `check --baseline` verifies a repair (§9).
+
+## 18. Hypothetical edit across widths: Try 0.1
+
+`anwc try URL --edit EDIT [--edit EDIT…] [--from 320] [--to 1920] [--step 16] [--height 900]` sweeps one page across a width range, applies each edit in the live document, sweeps again, restores, and proves restore before reporting what changed. `anwc try URL --before SWEEP.json` compares a saved Sweep 0.1 result with the current page (after a real file edit). Executable schema: `packages/protocol/src/try.ts`. Width grid and 1 px bisection reuse `packages/cli/src/sweep-range.ts` (exported through `sweep.ts` for Sweep readers). Command: `packages/cli/src/try.ts`. Predict-mode `class-off` and `css-off` edits apply through the Trial 0.1 engine (`packages/cli/src/intervene.ts`); `css:`, `add-css` and `class-on` still use try-local stylesheet or DOM helpers where Trial has no matching intervention.
+
+- **Edits.** `css:"file:line decl"`, `css-off:file:line`, `add-css:"rule"`, `class-off:file:line class`, `class-on:file:line class` (refused with `CLASS_NOT_GENERATED` when the class is absent from readable stylesheet text).
+- **Findings.** For each finding key: **resolved** (present before, absent after), **introduced**, **unchanged**, each as width intervals. Shared interval logic lives in `compareTryFindings` in `sweep-range.ts`.
+- **Movement.** Elements whose layout box changed more than 1 px, with the largest delta and width ranges (`compareTryMovement`).
+- **Restore.** After the after-sweep, edits are restored; if findings at the sweep start differ, `restoreProven` is false and `evidenceComplete` is false.
+
+```ts
+type TryResult = {
+  schemaVersion: '0.1'; kind: 'try'; url: string; height: number; range: { from: number; to: number }; step: number;
+  mode: 'predict' | 'compare'; edits: Array<{ raw: string; kind: string }>; beforeFile: string | null;
+  measuredWidths: number[]; unsettledWidths: number[]; incompleteWidths: number[];
+  resolved: FindingDelta[]; introduced: FindingDelta[]; unchanged: FindingDelta[]; moved: Movement[];
+  summary: { resolved: number; introduced: number; unchanged: number; movedElements: number; evidenceComplete: boolean; restoreProven: boolean };
+  limitations: string[]; timingsMs: { total: number; perCaptureMean: number };
+};
+```
+
+Not a repair verdict; only `check --baseline` can grade a real edit. Predictions are in-page only (PostCSS, Tailwind JIT, HMR can differ). Exit 0 when evidence is complete and restore is proven, else 3.
+
+## 19. Learned layout contracts: LayoutContract 0.1
+
+`anwc contract learn URL [--from 320] [--to 1440] [--step 16] [--height 900] --output layout.contract` sweeps a healthy build, infers geometric relations that hold at every measured width and state, and writes a reviewable text contract. `anwc contract check URL layout.contract` re-sweeps a later build and reports broken relations with width ranges (bisection reuse in `packages/cli/src/sweep-range.ts`). Executable schemas: `packages/protocol/src/contract.ts` and text helpers in `packages/protocol/src/contract-text.ts`. Command: `packages/cli/src/contract.ts`.
+
+- **Relations (stamped elements only).** `stays-in-viewport`, `stays-reachable`, `inside`, `no-overlap`, `equal-width`, `equal-gap`, `left-aligned`, `same-row` (the last two only over whole ranges between breakpoints).
+- **Matching.** Author key first, then source site; unmatched contract elements are reported as `unmatched`, never as broken.
+- **Output.** Plain text, one relation per line; broken lines name the relation, elements, slack or spread, and `from–to` px where it fails.
+- **Not a verdict.** Broken relations are data; exit 0 when evidence is complete, else 3. Optional `--fail-on` is reserved for a later card.
+
+```ts
+type ContractLearnResult = {
+  schemaVersion: '0.1'; kind: 'contract-learn'; url: string; contract: LayoutContract;
+  summary: { relations: number; states: number; measuredWidths: number; evidenceComplete: boolean };
+  limitations: string[]; timingsMs: { total: number; perCaptureMean: number };
+};
+
+type ContractCheckResult = {
+  schemaVersion: '0.1'; kind: 'contract-check'; url: string; contractFile: string; contract: LayoutContract;
+  broken: Array<{ kind: string; line: LayoutContractLine; ranges: WidthRange[]; message: string; state: string }>;
+  unmatched: Array<{ ref: ContractElementRef; reason: string }>;
+  summary: { relations: number; broken: number; unmatched: number; evidenceComplete: boolean };
+  limitations: string[]; timingsMs: { total: number; perCaptureMean: number };
+};
+```

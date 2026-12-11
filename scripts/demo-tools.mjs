@@ -1,4 +1,4 @@
-// Tools demo: explain, sweep and align on the seeded tools lab (examples/tools-lab), each next to
+// Tools demo: explain, sweep, align and capacity on the seeded tools lab (examples/tools-lab), each next to
 // its healthy control. Starts its own dev server; nothing is edited.
 //   npm run demo:tools              all three
 //   npm run demo:explain            why a button is covered, and which CSS change would work
@@ -14,7 +14,7 @@ import { createServer } from 'vite';
 const root = resolve(import.meta.dirname, '..');
 const app = join(root, 'examples', 'tools-lab');
 const step = process.argv.includes('--step');
-const which = process.argv.slice(2).find((arg) => ['explain', 'sweep', 'align', 'all'].includes(arg)) ?? 'all';
+const which = process.argv.slice(2).find((arg) => ['explain', 'sweep', 'align', 'blame', 'capacity', 'try', 'contract', 'all'].includes(arg)) ?? 'all';
 
 function anwc(...args) {
   return new Promise((resolveRun, reject) => {
@@ -80,6 +80,73 @@ try {
     const healthy = await json('sweep', `${url}&variant=healthy`, '--from', '480', '--to', '1100');
     console.log(`\nHealthy control: ${healthy.summary.findings} findings across ${healthy.summary.captures} widths.`);
     expect(healthy.summary.findings === 0, 'sweep: the healthy control has findings');
+
+    await heading('2b. sweep --axis scroll: when is Save blocked by the sticky header?');
+    const sticky = `${base}/?case=sticky`;
+  const scrollBroken = await json('sweep', sticky, '--axis', 'scroll', '--width', '390', '--height', '700', '--step', '48');
+    const blocked = scrollBroken.findings.find((finding) => (finding.code === 'POINTER_BLOCKED_AT_SAMPLES' || finding.code === 'POINTER_PARTIALLY_BLOCKED') && finding.target.selector.includes('save-form'));
+    expect(blocked?.ranges?.[0]?.from < blocked?.ranges?.[0]?.to, 'sweep scroll: Save was not blocked over a scroll band');
+    const scrollHealthy = await json('sweep', `${sticky}&variant=healthy`, '--axis', 'scroll', '--width', '390', '--height', '700');
+    expect(!scrollHealthy.findings.some((finding) => finding.code.startsWith('POINTER_')), 'sweep scroll: the healthy control has pointer findings');
+
+    await heading('2c. sweep --axis text-scale: from which root font-size does the nav clip?');
+    const scaleUrl = `${base}/?case=text-scale`;
+    const scaleBroken = await json('sweep', scaleUrl, '--axis', 'text-scale', '--width', '360', '--from', '100', '--to', '200', '--step', '8');
+    const textClip = scaleBroken.findings.find((finding) => finding.code === 'TEXT_CLIPPED' && finding.target.label === 'Docs');
+    expect(textClip?.ranges?.[0]?.from >= 112, 'sweep text-scale: Docs text clip did not start at the seeded percent');
+    const scaleHealthy = await json('sweep', `${scaleUrl}&variant=healthy`, '--axis', 'text-scale', '--from', '100', '--to', '200');
+    expect(scaleHealthy.summary.findings === 0, 'sweep text-scale: the healthy control has findings');
+  }
+
+  if (which === 'blame' || which === 'all') {
+    await heading('4. blame: which CSS lines cause the clip?');
+    const url = `${base}/?case=blame`;
+    const shown = await anwc('blame', url, '--viewport', '240x700', '--key', 'pro-annual');
+    console.log(shown.stdout);
+    const broken = await json('blame', url, '--viewport', '240x700', '--key', 'pro-annual');
+    const report = broken.reports.find((entry) => entry.code === 'CLIPPED_BY_ANCESTOR');
+    expect(report?.decisive.length >= 2, 'blame: expected at least two decisive causes (nowrap + overflow)');
+    expect(report?.contributing.length >= 1, 'blame: expected a contributing padding declaration');
+    const healthy = await json('blame', `${url}&variant=healthy`, '--viewport', '240x700');
+    expect(healthy.summary.findings === 0, 'blame: the healthy control should have no actionable findings');
+  }
+
+  if (which === 'capacity' || which === 'all') {
+    await heading('5. capacity: how many characters fit before the layout breaks?');
+    const url = `${base}/?case=capacity`;
+    const shown = await anwc('capacity', url, '--widths', '390,768', '--key', 'capacity-cta');
+    console.log(shown.stdout);
+    const broken = await json('capacity', url, '--widths', '390,768', '--key', 'capacity-cta');
+    const at390 = broken.results[0]?.byWidth.find((entry) => entry.width === 390);
+    expect(at390?.status === 'known' && at390.alreadyOver, 'capacity: the planted CTA should already be over at 390 px');
+    const healthy = await json('capacity', `${url}&variant=healthy&len=30`, '--widths', '390,768', '--key', 'capacity-cta');
+    const healthy390 = healthy.results[0]?.byWidth.find((entry) => entry.width === 390);
+    expect(healthy390?.status !== 'known' || !healthy390.alreadyOver, 'capacity: the healthy control should not already be over its limit at 390 px');
+  }
+
+  if (which === 'contract' || which === 'all') {
+    await heading('6. contract: learn layout relations, then catch the band defect');
+    const url = `${base}/?case=band-clip&variant=healthy`;
+    const contractPath = join(root, 'artifacts', 'demo', 'tools-lab-band-clip.contract');
+    const learned = await json('contract', 'learn', url, '--output', contractPath, '--from', '480', '--to', '1100', '--step', '32');
+    expect(learned.summary.relations > 0, 'contract learn: expected relations on the healthy band');
+    const clean = await json('contract', 'check', url, contractPath, '--from', '480', '--to', '1100', '--step', '32');
+    expect(clean.summary.broken === 0, `contract check healthy: ${clean.summary.broken} broken`);
+    const regressed = await json('contract', 'check', `${base}/?case=band-clip`, contractPath, '--from', '480', '--to', '1100', '--step', '32');
+    expect(regressed.summary.broken >= 1, 'contract check broken: expected at least one broken relation');
+    console.log(`Learned ${learned.summary.relations} relations; broken build broke ${regressed.summary.broken}.`);
+  }
+
+  if (which === 'try' || which === 'all') {
+    await heading('7. try: what would each fix do across widths?');
+    const url = `${base}/?case=band-clip`;
+    const nowrap = await json('try', url, '--edit', 'css:"examples/tools-lab/src/styles.css:28 white-space: normal"', '--from', '480', '--to', '1100');
+    const overflow = await json('try', url, '--edit', 'css:"examples/tools-lab/src/styles.css:27 overflow: visible"', '--from', '480', '--to', '1100');
+    const nowrapClip = nowrap.resolved.find((entry) => entry.code === 'CLIPPED_BY_ANCESTOR');
+    expect(Boolean(nowrapClip), 'try: nowrap fix should resolve the clip');
+    expect(nowrap.introduced.length === 0, 'try: nowrap fix should introduce nothing');
+    expect(overflow.introduced.some((entry) => entry.code === 'HORIZONTAL_OVERFLOW'), 'try: overflow visible should introduce horizontal overflow');
+    console.log(`nowrap fix: ${nowrap.summary.resolved} resolved, ${nowrap.summary.introduced} introduced; overflow visible: ${overflow.summary.introduced} introduced.`);
   }
 
   if (which === 'align' || which === 'all') {

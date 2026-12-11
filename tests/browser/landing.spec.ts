@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { landingOrigin } from './ports.ts';
 
 const cases = ['title-overflow', 'description-crop', 'blocked-selection', 'hidden-selection'] as const;
+const landing = landingOrigin();
 
 test('each pricing fixture preserves content and selection behavior in its healthy counterpart', async ({ page }) => {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport);
     for (const fixture of cases) {
-      await page.goto(`http://127.0.0.1:4176/?case=${fixture}&variant=healthy`);
+      await page.goto(`${landing}/?case=${fixture}&variant=healthy`);
       const action = page.getByRole('button', { name: 'Choose Growth' });
       await expect(action).toBeVisible();
       await action.click();
@@ -18,7 +20,7 @@ test('each pricing fixture preserves content and selection behavior in its healt
 test('each broken pricing fixture keeps the target in the real plan component', async ({ page }) => {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) for (const fixture of cases) {
     await page.setViewportSize(viewport);
-    await page.goto(`http://127.0.0.1:4176/?case=${fixture}&variant=broken`);
+    await page.goto(`${landing}/?case=${fixture}&variant=broken`);
     await expect(page.getByRole('heading', { name: /Growth plan/ })).toBeAttached();
     await expect(page.locator('.plan').nth(1)).toContainText('Growth');
   }
@@ -27,7 +29,7 @@ test('each broken pricing fixture keeps the target in the real plan component', 
 test('each broken pricing counterpart has independent browser evidence for its declared layout or interaction fault', async ({ page }) => {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) for (const fixture of cases) {
     await page.setViewportSize(viewport);
-    await page.goto(`http://127.0.0.1:4176/?case=${fixture}&variant=broken`);
+    await page.goto(`${landing}/?case=${fixture}&variant=broken`);
     const plan = page.locator('.plan').nth(1);
     const action = page.getByRole('button', { name: 'Choose Growth' });
     if (fixture === 'title-overflow') {

@@ -1,6 +1,6 @@
 # Working on ANWC as an agent
 
-ANWC is a development-only React/Vite JSX transform plus a Chromium collector, with a CLI (`inspect`, `report`, `check`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`) and a studio UI. This page tells a contributing agent where the truth lives, which commands exist, and what "done" means. It does not restate capability claims; those belong to STATUS.
+ANWC is a development-only React/Vite JSX transform plus a Chromium collector, with a CLI (`inspect`, `report`, `check`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`, `blame`, `capacity`, `try`, `contract`) and a studio UI. This page tells a contributing agent where the truth lives, which commands exist, and what "done" means. It does not restate capability claims; those belong to STATUS.
 
 ## Where the truth lives
 
@@ -33,13 +33,17 @@ Root `package.json` scripts (run from the repo root):
 | `npm run test:browser` | `playwright test` over `tests/browser`; starts the example apps itself. |
 | `npm run test:integration` | typecheck, unit, browser and build in sequence. Run once at a batch boundary, not after every edit. |
 | `npm run dev` | Starts the demo shop (`vite examples/shop`). Pass `-- --host 127.0.0.1 --port 4175 --strictPort`. |
-| `npm run anwc -- <command>` | Runs the CLI from source via `tsx`: `inspect`, `report`, `check`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`. |
+| `npm run anwc -- <command>` | Runs the CLI from source via `tsx`: `inspect`, `report`, `check`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`, `blame`, `capacity`, `try`, `contract` (learn and check subcommands). |
 | `npm run demo` | Measures the seeded checkout defect, repairs a disposable copy under `artifacts/demo`, and runs `check --baseline`; exit 0 only for a verified repair whose independent click went from failing to working. The script header shows how to pause between steps. |
 | `npm run demo:cheat` | Same demo with a fake repair that hides the button; passes only if ANWC rejects it. |
 | `npm run demo:tools` | Runs `explain`, `sweep` and `align` on the seeded tools lab (`examples/tools-lab`) next to each healthy control; exit 0 only when every planted defect is found and every control is clean. |
 | `npm run demo:explain` | The `explain` part of `demo:tools` only. |
 | `npm run demo:sweep` | The `sweep` part of `demo:tools` only. |
 | `npm run demo:align` | The `align` part of `demo:tools` only. |
+| `npm run demo:blame` | `anwc blame` on the seeded tools-lab blame case next to its healthy control. |
+| `npm run demo:capacity` | `anwc capacity` on the tools-lab capacity case next to its healthy control. |
+| `npm run demo:try` | The `try` part of `demo:tools` only. |
+| `npm run demo:contract` | The `contract` part of `demo:tools` only. |
 | `npm run bench -- <command>` | Runs the evaluator CLI (`packages/benchmark`), for example `validate`, `practice-setup`, `practice-dryrun`. See [docs/EVALUATOR_SETUP.md](docs/EVALUATOR_SETUP.md). |
 | `npm run board -- <command>` | The shared agent task board and inbox (`list`, `next`, `claim`, `set`, `send`, `inbox`, `watch`, `wait`). Every worktree shares one board. See [docs/AGENT_BOARD.md](docs/AGENT_BOARD.md). |
 | `npm run board:dispatch` | Starts a headless agent (a worker named in `.agents/workers.json`) on the next ready board task, in its own worktree with its own ports. Usage in [docs/AGENT_BOARD.md](docs/AGENT_BOARD.md). |
@@ -57,12 +61,14 @@ Every `--format json` result (and all `check` output) is one `Envelope 0.1` on s
 
 | App | Port | Where it is set |
 | --- | --- | --- |
-| Demo shop (`examples/shop`) | 4175 | README, TESTING, `.claude/launch.json`, studio presets (`packages/studio/src/data/targets.ts`, `packages/cli/src/studio-presets.ts`) |
-| Landing/pricing (`examples/landing`) | 4176 | TESTING, `.claude/launch.json`, studio presets, `playwright.config.ts` |
-| Dashboard (`examples/dashboard`) | 4177 | TESTING, `.claude/launch.json`, studio presets, `playwright.config.ts` |
-| Tools lab (`examples/tools-lab`) | 4178 | TESTING, `.claude/launch.json`, `playwright.config.ts` (the demo script starts its own server) |
+| Demo shop (`examples/shop`) | 4175 | README, TESTING, `.claude/launch.json`, studio presets (`packages/studio/src/data/targets.ts`, `packages/cli/src/studio-presets.ts`). Fixed: presets do not follow `ANWC_*_PORT`, and `studio-target-health.spec.ts` reroutes preset origins instead |
+| Landing/pricing (`examples/landing`) | 4176 | defaults below; `ANWC_LANDING_PORT` |
+| Dashboard (`examples/dashboard`) | 4177 | defaults below; `ANWC_DASHBOARD_PORT` |
+| Tools lab (`examples/tools-lab`) | 4178 | defaults below; `ANWC_LAB_PORT` |
 | Studio (`anwc studio`) | 4180 | default in `packages/cli/src/studio.ts`, `.claude/launch.json` |
-| Shop under Playwright | 4173 | `playwright.config.ts` only; nothing else should point at 4173 (see [the preset port lesson](docs/solutions/studio-preset-port-mismatch.md)). |
+| Shop under Playwright | 4173 | `ANWC_SHOP_PORT` (default 4173); `playwright.config.ts` and `tests/browser/ports.ts` (see [the preset port lesson](docs/solutions/studio-preset-port-mismatch.md)). |
+
+**Git worktrees:** give each worktree distinct ports so Playwright does not attach to another branch's dev server, e.g. worktree index `n` → `ANWC_LAB_PORT=$((4178 + n*10))` and the same pattern for shop, landing and dashboard. Browser specs build URLs from `tests/browser/ports.ts`; demo scripts use `scripts/anwc-ports.mjs`.
 
 ## Windows notes
 
@@ -71,7 +77,7 @@ Every `--format json` result (and all `check` output) is one `Envelope 0.1` on s
 
 ## Git worktrees
 
-When you work in a git worktree (the normal case when several cards run in parallel), run `npm install` **inside the worktree** before building or testing. A new worktree has no `node_modules` of its own. If it sits inside the main checkout (for example under `.claude/worktrees/`), Node module resolution walks up to the main checkout's `node_modules`, whose `@anwc/*` workspace links point at the main checkout's packages, so your tests can import the main checkout's code instead of your edits. Then run `npm run build`.
+When you work in a git worktree (the normal case when several cards run in parallel), run `npm install` **inside the worktree** before building or testing. Export distinct `ANWC_*_PORT` values before `npm run test:browser` (see Ports above). A new worktree has no `node_modules` of its own. If it sits inside the main checkout (for example under `.claude/worktrees/`), Node module resolution walks up to the main checkout's `node_modules`, whose `@anwc/*` workspace links point at the main checkout's packages, so your tests can import the main checkout's code instead of your edits. Then run `npm run build`.
 
 ## Definition of done
 

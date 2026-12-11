@@ -127,7 +127,12 @@ describe('magnitude', () => {
 
 describe('parseSweepArguments', () => {
   test('defaults to 320-1920 px every 16 px at height 900', () => {
-    expect(parseSweepArguments(['sweep', 'http://x.test/'])).toMatchObject({ from: 320, to: 1920, step: 16, height: 900, inspect: { viewport: { width: 320, height: 900 } } });
+    expect(parseSweepArguments(['sweep', 'http://x.test/'])).toMatchObject({ axis: 'width', from: 320, to: 1920, step: 16, height: 900, inspect: { viewport: { width: 320, height: 900 } } });
+  });
+
+  test('scroll axis defaults and text-scale percent range', () => {
+    expect(parseSweepArguments(['sweep', 'http://x.test/', '--axis', 'scroll'])).toMatchObject({ axis: 'scroll', from: 0, to: 'auto', step: 32, viewportWidth: 390 });
+    expect(parseSweepArguments(['sweep', 'http://x.test/', '--axis', 'text-scale', '--width', '400'])).toMatchObject({ axis: 'text-scale', from: 100, to: 300, step: 8, viewportWidth: 400 });
   });
 
   test.each([
@@ -143,7 +148,7 @@ describe('parseSweepArguments', () => {
 
 describe('Sweep 0.1 result', () => {
   const base: SweepResult = {
-    schemaVersion: '0.1', kind: 'sweep', url: 'http://x.test/', height: 900, range: { from: 320, to: 400 }, step: 16,
+    schemaVersion: '0.2', kind: 'sweep', axis: 'width', url: 'http://x.test/', height: 900, range: { from: 320, to: 400 }, step: 16,
     measuredWidths: [320, 336], unsettledWidths: [336], incompleteWidths: [], findings: [], breakpoints: [],
     summary: { captures: 2, findings: 0, evidenceComplete: false }, limitations: [], timingsMs: { total: 1, perCaptureMean: 1 }
   };

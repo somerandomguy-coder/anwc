@@ -37,6 +37,10 @@ import { CliError, commandName, errorEnvelope, exitCodeForError, successEnvelope
 import { explainExitCode, explainUrl, formatExplainText, parseExplainArguments } from './explain.js';
 import { formatSweepText, parseSweepArguments, sweepExitCode, sweepUrl } from './sweep.js';
 import { alignExitCode, alignUrl, formatAlignText, parseAlignArguments } from './align.js';
+import { blameExitCode, blameUrl, formatBlameText, parseBlameArguments } from './blame.js';
+import { capacityExitCode, capacityUrl, formatCapacityText, parseCapacityArguments } from './capacity.js';
+import { formatTryText, parseTryArguments, tryExitCode, tryUrl } from './try.js';
+import { contractCheckUrl, contractExitCode, contractLearnUrl, formatContractCheckText, formatContractLearnText, parseContractCheckArguments, parseContractLearnArguments } from './contract.js';
 
 export type CliIo = { stdout(message: string): void; stderr(message: string): void };
 
@@ -710,6 +714,17 @@ export async function run(arguments_: string[], io: CliIo = { stdout: (message) 
       return alignExitCode(result);
     }
 
+    if (command === 'blame') {
+      const blameOptions = parseBlameArguments(arguments_);
+      const result = await blameUrl(blameOptions);
+      const { format, output } = blameOptions.inspect;
+      const text = format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : `${formatBlameText(result)}\n`;
+      if (output) await writeOutput(output, text);
+      else if (format === 'json') printEnvelope(successEnvelope('blame', result), 2);
+      else io.stdout(text);
+      return blameExitCode(result);
+    }
+
     if (command === 'sweep') {
       const sweepOptions = parseSweepArguments(arguments_);
       const result = await sweepUrl(sweepOptions);
@@ -721,6 +736,57 @@ export async function run(arguments_: string[], io: CliIo = { stdout: (message) 
       else if (format === 'json') printEnvelope(successEnvelope('sweep', result), 2);
       else io.stdout(text);
       return sweepExitCode(result, failOn);
+    }
+
+    if (command === 'capacity') {
+      const capacityOptions = parseCapacityArguments(arguments_);
+      const result = await capacityUrl(capacityOptions);
+      const { format, output } = capacityOptions.inspect;
+      const text = format === 'json' ? `${JSON.stringify(result, null, 2)}
+` : `${formatCapacityText(result)}
+`;
+      if (output) await writeOutput(output, text);
+      else if (format === 'json') printEnvelope(successEnvelope('capacity', result), 2);
+      else io.stdout(text);
+      return capacityExitCode(result);
+    }
+
+    if (command === 'try') {
+      const tryOptions = parseTryArguments(arguments_);
+      const result = await tryUrl(tryOptions);
+      const { format, output } = tryOptions.inspect;
+      const text = format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : `${formatTryText(result)}\n`;
+      if (output) await writeOutput(output, text);
+      else if (format === 'json') printEnvelope(successEnvelope('try', result), 2);
+      else io.stdout(text);
+      return tryExitCode(result);
+    }
+
+    if (command === 'contract') {
+      const sub = arguments_[1];
+      if (sub === 'learn') {
+        const learnOptions = parseContractLearnArguments(arguments_);
+        const result = await contractLearnUrl(learnOptions);
+        const { format, output } = learnOptions.inspect;
+        const text = format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : `${formatContractLearnText(result)}\n`;
+        if (output) await writeOutput(output, text);
+        else if (format === 'json') printEnvelope(successEnvelope('contract', result), 2);
+        else io.stdout(text);
+        return contractExitCode(result);
+      }
+      if (sub === 'check') {
+        const checkOptions = parseContractCheckArguments(arguments_);
+        const result = await contractCheckUrl(checkOptions);
+        const { format, output } = checkOptions.inspect;
+        const text = format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : `${formatContractCheckText(result)}\n`;
+        if (output) await writeOutput(output, text);
+        else if (format === 'json') printEnvelope(successEnvelope('contract', result), 2);
+        else io.stdout(text);
+        return contractExitCode(result);
+      }
+      throw new CliError('INVALID_USAGE', 'Usage: anwc contract learn|check ...', 'USAGE', {
+        hint: "Run 'anwc contract learn URL --output layout.contract' or 'anwc contract check URL layout.contract'."
+      });
     }
 
     const request = parseInspectArguments(arguments_);
@@ -772,3 +838,5 @@ export { CliError, errorEnvelope, successEnvelope, retryFor, exitCodeForError } 
 export * from './explain.js';
 export * from './sweep.js';
 export * from './align.js';
+export * from './blame.js';
+export * from './contract.js';
