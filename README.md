@@ -117,7 +117,7 @@ ANWC uses Playwright to drive Chromium, as many tools do. Playwright MCP gives a
 
 ## Status
 
-Alpha, `0.1.0-alpha.0`. CI runs on Windows and Linux with Node 20 and 22, including both demos. Current capability and evidence: [STATUS](docs/STATUS.md). Remaining work: [PHASE_4](docs/PHASE_4.md).
+Alpha, `0.2.0-alpha.0` ([CHANGELOG](CHANGELOG.md)); install from the tarballs on the GitHub release, not npm. CI runs on Windows and Linux with Node 20 and 22, including both demos. Current capability and evidence: [STATUS](docs/STATUS.md). Remaining work: [PHASE_4](docs/PHASE_4.md).
 
 The name began as "AI-native web compiler", after the JSX instrumentation step; the product grew into the verifier built on top of it.
 

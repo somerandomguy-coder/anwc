@@ -27,7 +27,7 @@ describe('ANWC Studio HTTP Server', () => {
     const body = await res.json();
     expect(body).toMatchObject({
       ok: true,
-      version: '0.1.0-alpha.0',
+      version: '0.2.0-alpha.0',
       service: 'anwc-studio'
     });
   });

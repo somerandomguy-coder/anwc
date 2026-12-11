@@ -51,7 +51,7 @@ Lesson: in a short demo, ANWC reads as **"a browser automation tool"** or **"a U
 
 ## Where it isn't (yet)
 
-- The 2026-12-11 experiment tools have been run on two real apps (V5 in HISTORY); only `blame` was checked against a real edit and passed. `try`'s prediction disagreed with a real edit at one width on the trading dashboard, where the chart sizes itself in JavaScript.
+- The 2026-12-11 experiment tools have been run on two real apps (V5 in HISTORY); `blame` and `capacity` were checked against real edits and passed, and `contract` flagged exactly the relation a real edit broke. `try`'s prediction disagreed with a real edit at one width on the trading dashboard, where the chart sizes itself in JavaScript.
 - The 2026-12-01 tools have been run on one real app (2026-12-01: a 1,707-node Vite, React 18 and Tailwind trading dashboard, details in HISTORY). It found a real defect, a chart that overflows its 430 px slot and covers four tabs from 768 to 1529 px, and it exposed three bugs in the tools, now fixed. One app is not a sample.
 - `explain` explains the paint order, not the geometry: on that app the blocker is on top because the chart overflows its slot, and the what-ifs it measures (`z-index` on the tab) would unblock clicks while the chart still covers the tab bar. `anwc blame` now names that cause (above).
 - Tailwind and other generated CSS get the element's JSX line as an `estimated` location for single-class utility rules, not a stylesheet line.

@@ -1,6 +1,6 @@
 # ANWC status
 
-Updated 2026-12-11. Version `0.1.0-alpha.0`, not published to npm. This page says what works now; dated evidence is in [HISTORY](HISTORY.md), and the full status log up to 2026-11-26 is archived in [archive/STATUS_THROUGH_2026-11-26](archive/STATUS_THROUGH_2026-11-26.md).
+Updated 2026-12-12. Version `0.2.0-alpha.0` (tarballs on the GitHub release `v0.2.0-alpha.0`), not published to npm. This page says what works now; dated evidence is in [HISTORY](HISTORY.md), and the full status log up to 2026-11-26 is archived in [archive/STATUS_THROUGH_2026-11-26](archive/STATUS_THROUGH_2026-11-26.md).
 
 **2026-12-11 — tools round 2 on `main`; real-app runs recorded (V5).** Each item below has unit and browser tests. `blame` is validated; the others are built, with what is still missing named. A tool is **validated** only with both an independent oracle (D4) and a recorded real-app run (D5).
 

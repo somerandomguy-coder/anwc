@@ -1,6 +1,6 @@
 {
   "name": "@anwc/vite-plugin",
-  "version": "0.1.0-alpha.0",
+  "version": "0.2.0-alpha.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -18,9 +18,9 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@anwc/compiler": "0.1.0-alpha.0",
-    "@anwc/protocol": "0.1.0-alpha.0",
-    "@anwc/runtime": "0.1.0-alpha.0"
+    "@anwc/compiler": "0.2.0-alpha.0",
+    "@anwc/protocol": "0.2.0-alpha.0",
+    "@anwc/runtime": "0.2.0-alpha.0"
   },
   "peerDependencies": {
     "vite": "^5.0.0 || ^6.0.0"

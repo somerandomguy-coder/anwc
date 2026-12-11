@@ -80,7 +80,7 @@ function defaultHtml(): string {
   </style>
 </head>
 <body>
-  <h1>ANWC Studio <span class="badge">0.1.0-alpha.0</span></h1>
+  <h1>ANWC Studio <span class="badge">0.2.0-alpha.0</span></h1>
   <p>Local Split-Screen Geometric Workbench</p>
   <div id="root">Loading UI bundle...</div>
 </body>
@@ -185,7 +185,7 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
     if (pathname === '/api/health' && req.method === 'GET') {
       return sendJson(res, 200, {
         ok: true,
-        version: '0.1.0-alpha.0',
+        version: '0.2.0-alpha.0',
         service: 'anwc-studio',
         preloadedCapture: Boolean(preloadedSnapshot)
       });

@@ -1,6 +1,6 @@
 {
   "name": "@anwc/compiler",
-  "version": "0.1.0-alpha.0",
+  "version": "0.2.0-alpha.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -18,7 +18,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@anwc/protocol": "0.1.0-alpha.0",
+    "@anwc/protocol": "0.2.0-alpha.0",
     "@babel/parser": "7.27.0",
     "magic-string": "0.30.17"
   }
