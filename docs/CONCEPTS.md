@@ -81,6 +81,18 @@ Wrapping or scrolling without intent is an observation, not an error ([ADR-009](
 
 **Near-miss / held relation / centring intent.** `anwc align` (`packages/cli/src/align.ts`, `Align 0.1` in `packages/protocol/src/align.ts`). A *near-miss* is a sibling that misses an edge, gap or centring relation by more than 0.5 px and at most the tolerance, where the others hold it within 0.5 px; it is an inference, not a rule violation. A *held relation* is one that holds exactly (`held` counts). *Centring intent* is the page asking for a child to be centred (auto inline margins, or a centring flex or grid parent), read by `centringIntent` in `packages/runtime/src/index.ts`; only those children are checked for centring. `data-anwc-allow="alignment"` acknowledges a near-miss.
 
+## Experiments on the page
+
+**Intervention / trial.** An *intervention* is one reversible change made in the live page: `declaration-off`, `class-off`, `style-set`, `text-set` or `clone-instances` (`interventionSchema` in `packages/protocol/src/intervene.ts`). A *trial* (`Trial 0.1`, `trialSchema`) measures the affected nodes before, applies the intervention, re-measures with the same rules as `capture` (`remeasure` in `packages/cli/src/intervene.ts`), restores, and checks that geometry and findings match the before measurement (`restoreVerified`). A trial is *disturbed* when React or another framework re-rendered and undid the change; after a failed restore every later trial in that run is `unknown`. `TrialRunner` runs trials in one page for the tools below ([PROTOCOL §15](PROTOCOL.md)).
+
+**Decisive / contributing / protective / collateral.** `anwc blame` (`packages/cli/src/blame.ts`, `Blame 0.1`) turns off one author declaration or class at a time for a finding. Removing a *decisive* cause makes the finding disappear; a *contributing* cause shrinks it (clip px, overflow px, blocked samples) and a *protective* one grows it; everything else is counted as `no-effect`. *Collateral* is what a decisive removal also moves or breaks elsewhere on the page ([PROTOCOL §16](PROTOCOL.md)).
+
+**Capacity / slot.** `anwc capacity` (`packages/cli/src/capacity.ts`, `Capacity 0.1`) finds *slots* (text with a source line that is a label, heading or declares a line budget, and `.map()` lists) and, per width, binary-searches how many characters of the slot's own words, or list items, fit before a finding appears in scope: `known` (`fits`, `findingCode`), `unknown` (with a reason) or `non-monotonic` ([PROTOCOL §17](PROTOCOL.md)).
+
+**Try / resolved / introduced / moved.** `anwc try` (`packages/cli/src/try.ts`, `Try 0.1`) sweeps a width range, applies a proposed edit in the page, sweeps again and restores. Each finding key is *resolved*, *introduced* or *unchanged* over width intervals; *moved* lists elements whose box changed more than 1 px. It is a prediction, never a repair verdict; only `check --baseline` grades a real edit ([PROTOCOL §18](PROTOCOL.md)).
+
+**Layout contract / relation.** `anwc contract learn` (`packages/cli/src/contract.ts`, `LayoutContract 0.1` in `packages/protocol/src/contract.ts`) records geometric *relations* between stamped elements that hold at every swept width of a healthy build (for example `stays-in-viewport`, `inside`, `no-overlap`, `equal-width`), one per line so a reviewer can delete accidental ones; `contract check` reports the relations a later build breaks, with width ranges ([PROTOCOL §19](PROTOCOL.md)).
+
 ## State replay
 
 **State manifest.** A declared, replayable list of UI states: `StateManifest 0.1` with `baseUrl` and `scenarios`. `stateManifestSchema` in `packages/cli/src/manifest.ts`; run by `anwc check` via `packages/cli/src/runner.ts`.
