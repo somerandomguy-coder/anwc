@@ -10,6 +10,8 @@ import {
   nodeIdsForBlame,
   pairAttemptsReserved,
   parseBlameArguments,
+  rankDecisive,
+  remeasureIdsForBlame,
   snapshotsRestored
 } from '../../packages/cli/src/blame.js';
 import { blameResultSchema, type Finding, type Snapshot } from '../../packages/protocol/src/index.js';
@@ -78,6 +80,33 @@ describe('finding helpers', () => {
     } as unknown as Snapshot;
     const ids = nodeIdsForBlame(snapshot, finding({ nodeId: 'n2', evidence: { kind: 'clipped-by-ancestor', boxFraction: 0.5, ancestorNodeIds: ['n3'] } }));
     expect(ids).toEqual(expect.arrayContaining(['n1', 'n2', 'n3', 'n4']));
+  });
+
+  test('a pointer blocker brings its ancestors in, and the remeasure scope stays off unrelated branches', () => {
+    // n1 main > n2 tabs > n3 tab (blocked);  n1 > n5 chart slot > n6 chart container > n7 svg (blocker);  n1 > n8 ticker > n9 price
+    const snapshot = {
+      nodes: [
+        node({ nodeId: 'n1', parentNodeId: null }),
+        node({ nodeId: 'n2', parentNodeId: 'n1' }),
+        node({ nodeId: 'n3', parentNodeId: 'n2' }),
+        node({ nodeId: 'n4', parentNodeId: 'n3' }),
+        node({ nodeId: 'n5', parentNodeId: 'n1' }),
+        node({ nodeId: 'n6', parentNodeId: 'n5' }),
+        node({ nodeId: 'n7', parentNodeId: 'n6' }),
+        node({ nodeId: 'n8', parentNodeId: 'n1' }),
+        node({ nodeId: 'n9', parentNodeId: 'n8' })
+      ],
+      findings: []
+    } as unknown as Snapshot;
+    const blocked = finding({
+      code: 'POINTER_PARTIALLY_BLOCKED', nodeId: 'n3', relatedNodeIds: ['n7'],
+      evidence: { kind: 'pointer-blocked', tested: 25, blocked: 10, blockerNodeIds: ['n7'] }
+    });
+    const ids = nodeIdsForBlame(snapshot, blocked);
+    expect(ids).toEqual(expect.arrayContaining(['n1', 'n2', 'n3', 'n5', 'n6', 'n7']));
+    const remeasure = remeasureIdsForBlame(snapshot, blocked);
+    expect(remeasure).toEqual(expect.arrayContaining(['n3', 'n4', 'n6', 'n7']));
+    expect(remeasure).not.toContain('n9');
   });
 
   test('clipPx and magnitude follow intersection', () => {
@@ -154,5 +183,31 @@ describe('formatBlameText', () => {
     expect(text).toContain('CLIPPED_BY_ANCESTOR');
     expect(text).toContain('decisive');
     expect(text).toContain('2 declaration(s) had no effect');
+  });
+});
+describe('pointer findings on a real app (V5 solar run)', () => {
+  const blocked = (code: string, count: number) => finding({
+    findingId: `f_n3_${code.toLowerCase()}`, code, nodeId: 'n3', relatedNodeIds: ['n7'],
+    evidence: { kind: 'pointer-blocked', tested: 25, blocked: count, blockerNodeIds: ['n7'] }
+  });
+  const snap = (findings: Finding[]) => ({ nodes: [node({ nodeId: 'n3' })], findings } as unknown as Snapshot);
+
+  test('partly blocked becoming fully blocked is still present and grows, so it is protective, not decisive', () => {
+    const before = blocked('POINTER_PARTIALLY_BLOCKED', 20);
+    const after = snap([blocked('POINTER_BLOCKED_AT_SAMPLES', 25)]);
+    expect(findingStillPresent(after, before)).toBe(true);
+    expect(findingMagnitude(after, before)).toBe(25);
+    expect(classifyTrial(20, 25, true)).toBe('protective');
+  });
+
+  test('magnitude is read from the trial snapshot, not the baseline finding', () => {
+    const before = blocked('POINTER_PARTIALLY_BLOCKED', 20);
+    expect(findingMagnitude(snap([blocked('POINTER_PARTIALLY_BLOCKED', 8)]), before)).toBe(8);
+  });
+
+  test('decisive causes are ranked by collateral', () => {
+    const cause = (introduced: number, moved: number) => ({ collateral: { movedElements: moved, introducedFindingCodes: Array(introduced).fill('X'), resolvedFindingCodes: [] } });
+    const ranked = rankDecisive([cause(20, 16), cause(0, 2), cause(0, 0), cause(4, 0)] as never);
+    expect(ranked.map((entry) => [entry.collateral.introducedFindingCodes.length, entry.collateral.movedElements])).toEqual([[0, 0], [0, 2], [4, 0], [20, 16]]);
   });
 });

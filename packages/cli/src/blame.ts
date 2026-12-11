@@ -22,7 +22,8 @@ export const BLAME_LIMITATIONS = [
   'Author declarations use CDP declaration-off (Trial 0.1), then style-set neutralisation on the same node when CDP cannot edit the rule; inline author styles use style-set only.',
   'class-off candidates are limited to utility tokens ending in -util on the element’s JSX line.',
   'Stylesheet lines are located like explain (Vite-injected CSS files); inline author styles are named inline, not located; CSS-in-JS without a stylesheet file is skipped.',
-  '@layer and @scope ordering is not modelled; when present the run notes the limitation instead of blaming ordering.'
+  '@layer and @scope ordering is not modelled; when present the run notes the limitation instead of blaming ordering.',
+  'Each trial re-measures only the finding\'s scope (the target, its ancestors and siblings, its descendants, related and blocking nodes and their ancestors); collateral counts moves and findings within that scope, not across the whole page.'
 ];
 
 const ACTIONABLE = new Set(['error', 'warning']);
@@ -80,9 +81,26 @@ export function isActionableFinding(finding: Finding): boolean {
   return ACTIONABLE.has(finding.severity) && !finding.acknowledged;
 }
 
-export function findingMagnitude(snapshot: Snapshot, finding: Finding): number | null {
-  const node = snapshot.nodes.find((entry) => entry.nodeId === finding.nodeId);
+/** Codes that describe one defect at different strengths: partly blocked becoming fully blocked is not a fix. */
+const FINDING_FAMILY: Record<string, string> = {
+  POINTER_PARTIALLY_BLOCKED: 'pointer',
+  POINTER_BLOCKED_AT_SAMPLES: 'pointer'
+};
+
+function findingFamily(code: string): string {
+  return FINDING_FAMILY[code] ?? code;
+}
+
+/** The finding in this snapshot that is the same defect: same node, same code family. */
+export function matchingFinding(snapshot: Snapshot, finding: Finding): Finding | null {
+  return snapshot.findings.find((entry) => entry.nodeId === finding.nodeId && findingFamily(entry.code) === findingFamily(finding.code)) ?? null;
+}
+
+export function findingMagnitude(snapshot: Snapshot, baselineFinding: Finding): number | null {
+  const node = snapshot.nodes.find((entry) => entry.nodeId === baselineFinding.nodeId);
   if (!node) return null;
+  // Read the evidence of this snapshot's finding, not the baseline's, or a trial never changes the magnitude.
+  const finding = matchingFinding(snapshot, baselineFinding) ?? baselineFinding;
   if (finding.evidence.kind === 'clipped-by-ancestor') return clipPx(node);
   if (finding.evidence.kind === 'horizontal-overflow') return round1(Math.max(0, finding.evidence.scrollWidth - finding.evidence.clientWidth));
   if (finding.evidence.kind === 'pointer-blocked') return finding.evidence.blocked;
@@ -102,7 +120,14 @@ export function clipPx(node: Measurement): number {
 }
 
 export function findingStillPresent(snapshot: Snapshot, finding: Finding): boolean {
-  return snapshot.findings.some((entry) => entry.nodeId === finding.nodeId && entry.code === finding.code);
+  return matchingFinding(snapshot, finding) !== null;
+}
+
+/** Decisive causes with the least collateral first: fewest new findings, then fewest moved elements. */
+export function rankDecisive(causes: BlameCause[]): BlameCause[] {
+  return [...causes].sort((a, b) =>
+    a.collateral.introducedFindingCodes.length - b.collateral.introducedFindingCodes.length
+    || a.collateral.movedElements - b.collateral.movedElements);
 }
 
 export function classifyTrial(before: number, after: number | null, present: boolean): BlameVerdict | 'no-effect' {
@@ -120,8 +145,18 @@ type InternalCandidate =
 export function nodeIdsForBlame(snapshot: Snapshot, finding: Finding): string[] {
   const ids = new Set<string>([finding.nodeId, ...finding.relatedNodeIds]);
   if (finding.evidence.kind === 'clipped-by-ancestor') for (const id of finding.evidence.ancestorNodeIds) ids.add(id);
-  if (finding.evidence.kind === 'pointer-blocked') for (const id of finding.evidence.blockerNodeIds) ids.add(id);
   const byId = new Map(snapshot.nodes.map((node) => [node.nodeId, node]));
+  if (finding.evidence.kind === 'pointer-blocked') {
+    // The cause of a blocker is often on its container (a fixed height, a positioned wrapper), so take its ancestors too.
+    for (const id of finding.evidence.blockerNodeIds) {
+      ids.add(id);
+      let walk: string | null = byId.get(id)?.parentNodeId ?? null;
+      while (walk && !ids.has(walk)) {
+        ids.add(walk);
+        walk = byId.get(walk)?.parentNodeId ?? null;
+      }
+    }
+  }
   const target = byId.get(finding.nodeId);
   if (target?.parentNodeId) {
     ids.add(target.parentNodeId);
@@ -133,6 +168,22 @@ export function nodeIdsForBlame(snapshot: Snapshot, finding: Finding): string[] 
     current = byId.get(current.parentNodeId) ?? undefined;
   }
   return [...ids].filter((id) => byId.has(id));
+}
+
+/**
+ * Nodes each trial re-measures: the blame scope plus the target's descendants. Re-measuring the
+ * whole page made one trial cost seconds on a 1,500-node app, and any live update elsewhere on the
+ * page (a ticking price) failed restore verification and turned the rest of the run unknown.
+ */
+export function remeasureIdsForBlame(snapshot: Snapshot, finding: Finding): string[] {
+  const ids = new Set(nodeIdsForBlame(snapshot, finding));
+  const stack = [finding.nodeId];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    ids.add(id);
+    for (const node of snapshot.nodes) if (node.parentNodeId === id) stack.push(node.nodeId);
+  }
+  return [...ids];
 }
 
 export function collateralDelta(baseline: Snapshot, trial: Snapshot): BlameCause['collateral'] {
@@ -213,7 +264,9 @@ function selectFindings(snapshot: Snapshot, scope: string | null, requestedId: s
 
 const BLAME_PROPERTIES = [
   'white-space', 'overflow', 'overflow-x', 'overflow-y', 'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
-  'display', 'grid-template-columns', 'grid-template-rows', 'gap', 'max-width', 'min-width', 'width', 'flex', 'flex-shrink', 'border', 'font'
+  'display', 'grid-template-columns', 'grid-template-rows', 'gap', 'max-width', 'min-width', 'width', 'flex', 'flex-shrink', 'border', 'font',
+  // Size and position: a blocker usually covers a control because it is too tall or positioned over it.
+  'height', 'min-height', 'max-height', 'position', 'z-index', 'top', 'bottom', 'margin-top', 'transform'
 ];
 
 const NEUTRALIZE: Record<string, string> = {
@@ -225,7 +278,16 @@ const NEUTRALIZE: Record<string, string> = {
   'padding-top': '18px',
   'padding-right': '18px',
   'padding-bottom': '18px',
-  'padding-left': '18px'
+  'padding-left': '18px',
+  height: 'auto',
+  'min-height': '0px',
+  'max-height': 'none',
+  position: 'static',
+  'z-index': 'auto',
+  top: 'auto',
+  bottom: 'auto',
+  'margin-top': '0px',
+  transform: 'none'
 };
 
 function neutralizingOverride(property: string): Record<string, string> {
@@ -392,7 +454,7 @@ export async function blameTrialsForFinding(
   let unknown = false;
   let pairsAttempted = 0;
 
-  const remeasureIds = baseline.nodes.map((node) => node.nodeId);
+  const remeasureIds = remeasureIdsForBlame(baseline, finding);
   const session = await openInterventionSession(opened.page);
   const runner = new TrialRunner(opened.page, baseline, session);
   try {
@@ -432,7 +494,7 @@ export async function blameTrialsForFinding(
     target,
     viewport: baseline.page.viewport,
     evidenceLine: evidenceLine(baseline, finding),
-    decisive,
+    decisive: rankDecisive(decisive),
     contributing,
     protective,
     noEffectCount,
@@ -528,6 +590,21 @@ function candidateLine(candidate: BlameCandidateRef, ruleText?: string): string 
   return `${candidate.location.file}:${candidate.location.line}:${candidate.location.column}  ${body}`;
 }
 
+/** The unit of `findingMagnitude` for a finding code. */
+export function magnitudeUnit(code: string): string {
+  if (code.startsWith('POINTER_')) return 'blocked samples';
+  if (code === 'TEXT_CLIPPED') return 'clipped fragments';
+  if (code === 'TEXT_LINE_BUDGET_EXCEEDED') return 'lines over budget';
+  return 'px';
+}
+
+/** "CLIPPED_BY_ANCESTOR ×16, TEXT_CLIPPED ×5" instead of the code repeated 21 times. */
+export function countedCodes(codes: string[]): string {
+  const counts = new Map<string, number>();
+  for (const code of codes) counts.set(code, (counts.get(code) ?? 0) + 1);
+  return [...counts].map(([code, count]) => count > 1 ? `${code} ×${count}` : code).join(', ');
+}
+
 export function formatBlameText(result: BlameResult): string {
   const lines = [`blame ${result.url} ${result.viewport.width}x${result.viewport.height} | ${result.summary.findings} finding(s), ${result.summary.decisive} decisive cause(s), ${result.summary.trials} trial(s)`];
   if (!result.evidence.settled || !result.evidence.complete) lines.push('EVIDENCE INCOMPLETE: the capture was unsettled or incomplete.');
@@ -546,11 +623,11 @@ export function formatBlameText(result: BlameResult): string {
         const head = candidateLine(cause.candidate);
         if (cause.verdict === 'decisive') {
           const extra = cause.collateral.introducedFindingCodes.length > 0
-            ? `; ${cause.collateral.introducedFindingCodes.join(', ')} new`
+            ? `; ${countedCodes(cause.collateral.introducedFindingCodes)} new`
             : cause.collateral.resolvedFindingCodes.length > 0 ? '; finding gone elsewhere too' : '';
           lines.push(`    ${head}      collateral: ${cause.collateral.movedElements} elements move${extra}`);
         } else {
-          lines.push(`    ${head}        ${cause.magnitudeBefore} → ${cause.magnitudeAfter} px`);
+          lines.push(`    ${head}        ${cause.magnitudeBefore} → ${cause.magnitudeAfter} ${magnitudeUnit(report.code)}`);
         }
         if (cause.trial.status !== 'ok') lines.push(`      [${cause.trial.status}]`);
       }

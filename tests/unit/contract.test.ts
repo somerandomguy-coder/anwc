@@ -70,6 +70,46 @@ describe('infer and check', () => {
   });
 });
 
+describe('real apps over the node budget (V5 solar run)', () => {
+  const contractFor = (lines: unknown[]) => ({
+    schemaVersion: '0.1' as const, kind: 'layout-contract' as const, learnedFrom: 'url', learnedAt: 't', range: { from: 640, to: 960 }, step: 16, height: 900, states: ['default'],
+    lines: lines as never
+  });
+  const parent = node({ nodeId: 'n0', siteId: 's_main', source: { siteId: 's_main', file: 'App.tsx', line: 22, column: 5, tag: 'div' }, tag: 'div' });
+  const child = node({ nodeId: 'n1', siteId: 's_head', parentNodeId: 'n0', tag: 'header', source: { siteId: 's_head', file: 'TopNav.tsx', line: 56, column: 5, tag: 'header' }, box: { x: 0, y: 0, width: 200, height: 60 } });
+  const insideLine = { kind: 'inside', subjects: [elementRef(child)], parent: elementRef(parent), range: { from: 640, to: 960 }, state: 'default' };
+
+  test('an incomplete frame that captured the relation whole is checked, not counted as broken', () => {
+    const frames: ContractFrame[] = [640, 800, 960].map((width) => ({ state: 'default', width, settled: true, complete: false, nodes: [parent, child] }));
+    expect(checkLayoutContract(contractFor([insideLine]), frames).broken).toEqual([]);
+  });
+
+  test('an incomplete frame that truncated the relation is unknown, never broken', () => {
+    const frames: ContractFrame[] = [640, 800, 960].map((width) => ({ state: 'default', width, settled: true, complete: false, nodes: [{ ...parent, truncated: true as const }, child] }));
+    expect(checkLayoutContract(contractFor([insideLine]), frames).broken).toEqual([]);
+  });
+
+  test('learning keeps every unkeyed inside relation, and learns from incomplete frames', () => {
+    const other = node({ nodeId: 'n2', siteId: 's_foot', parentNodeId: 'n0', tag: 'footer', source: { siteId: 's_foot', file: 'Footer.tsx', line: 3, column: 5, tag: 'footer' }, box: { x: 0, y: 60, width: 200, height: 40 } });
+    const frames: ContractFrame[] = [640, 960].map((width) => ({ state: 'default', width, settled: true, complete: false, nodes: [parent, child, other] }));
+    const inside = inferLayoutRelations(frames, [], { from: 640, to: 960 }).filter((line) => line.kind === 'inside');
+    expect(inside.map((line) => line.subjects[0]!.source.siteId).sort()).toEqual(['s_foot', 's_head']);
+  });
+
+  test('stays-in-viewport is learned only when it holds at every width', () => {
+    const button = (width: number, fraction: number) => node({
+      nodeId: 'b1', tag: 'button', semanticKey: 'save', siteId: 's_btn', source: { siteId: 's_btn', file: 'App.tsx', line: 9, column: 7, tag: 'button' },
+      viewport: { status: 'known', value: { intersection: { x: 0, y: 0, width: 80, height: 40 }, boxFraction: fraction }, method: 'test', limitations: [] },
+      box: { x: width - 100, y: 0, width: 80, height: 40 }
+    });
+    const frames: ContractFrame[] = [
+      { state: 'default', width: 640, settled: true, complete: true, nodes: [button(640, 1)] },
+      { state: 'default', width: 960, settled: true, complete: true, nodes: [button(960, 0.5)] }
+    ];
+    expect(inferLayoutRelations(frames, [], { from: 640, to: 960 }).some((line) => line.kind === 'stays-in-viewport')).toBe(false);
+  });
+});
+
 describe('CLI parsing and exit code', () => {
   test('learn requires --output', () => {
     expect(() => parseContractLearnArguments(['contract', 'learn', 'http://127.0.0.1:4178/'])).toThrow(/output/i);

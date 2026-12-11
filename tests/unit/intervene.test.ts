@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { interventionSchema, trialSchema } from '../../packages/protocol/src/intervene.js';
-import { findingsEqual, measurementsEqual, observationFromNodes, observationsEqual } from '../../packages/cli/src/intervene.js';
+import { findingsEqual, measurementsEqual, observationFromNodes, observationsEqual, restoreMatches } from '../../packages/cli/src/intervene.js';
 import type { RawCapture } from '../../packages/protocol/src/index.js';
 import { validRawCaptureFixture } from '../../packages/protocol/test/fixtures.js';
 
@@ -61,5 +61,25 @@ describe('observation helpers', () => {
       limitations: []
     });
     expect(trial.status).toBe('measured');
+  });
+});
+describe('restoreMatches (live pages, V5 solar run)', () => {
+  const observation = () => observationFromNodes(captureWithFindings(), captureWithFindings().nodes.slice(0, 2));
+
+  test('a live label change on an untouched node does not fail restore; a moved box does', () => {
+    const before = observation();
+    const ticked = { ...before, nodes: before.nodes.map((node, index) => index === 0 ? { ...node, label: `${node.label} $0.3046` } : node) };
+    expect(restoreMatches(before, ticked)).toBe(true);
+    expect(observationsEqual(before, ticked)).toBe(false);
+    const moved = { ...before, nodes: before.nodes.map((node, index) => index === 0 && node.box ? { ...node, box: { ...node.box, x: node.box.x + 3 } } : node) };
+    expect(restoreMatches(before, moved)).toBe(false);
+  });
+
+  test('the node a text-set changed must get its label back, and findings must match by code and node', () => {
+    const before = observation();
+    const target = before.nodes[0]!;
+    const relabelled = { ...before, nodes: before.nodes.map((node, index) => index === 0 ? { ...node, label: 'changed' } : node) };
+    expect(restoreMatches(before, relabelled, { kind: 'text-set', nodeId: target.nodeId, text: 'x' })).toBe(false);
+    expect(restoreMatches(before, { ...before, findings: [] })).toBe(before.findings.length === 0);
   });
 });

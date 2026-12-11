@@ -229,7 +229,8 @@ export async function openInspectPage(browser: Browser, options: InspectOptions)
     }
     if (options.readySelector) {
       try {
-        await page.locator(options.readySelector).waitFor({ state: 'attached', timeout: options.timeoutMs });
+        // first(): a ready selector usually names a list item; strict mode would reject more than one match.
+        await page.locator(options.readySelector).first().waitFor({ state: 'attached', timeout: options.timeoutMs });
       } catch (error) {
         throw new CliError(
           'NOT_SETTLED',

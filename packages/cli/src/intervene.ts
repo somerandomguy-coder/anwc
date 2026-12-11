@@ -67,6 +67,40 @@ export function findingsEqual(left: Finding[], right: Finding[]): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+/** The parts of a measurement restore must reproduce: geometry and visibility, not live text or raw hit-test samples. */
+function restoreShape(node: Measurement): unknown {
+  return {
+    nodeId: node.nodeId,
+    box: node.box,
+    hasBox: node.render.hasBox,
+    cssHiddenReasons: node.render.cssHiddenReasons,
+    viewport: node.viewport.status === 'known' ? node.viewport.value : node.viewport.status,
+    clip: node.clip.status === 'known' ? node.clip.value : node.clip.status,
+    overflow: node.overflow,
+    text: node.text.status === 'known' ? node.text.value : node.text.status
+  };
+}
+
+/**
+ * Whether the page returned to its before state, in the terms of Trial 0.1: the same geometry and
+ * the same findings (code and node). Label text and pointer samples of untouched nodes are left
+ * out: on a live page (a price ticker, a streaming chart) they change on their own, and comparing
+ * them made every trial on a real trading dashboard restore-failed. A node whose text the
+ * intervention set must also get its label back.
+ */
+export function restoreMatches(before: TrialObservation, restored: TrialObservation, intervention?: Intervention): boolean {
+  if (before.nodes.length !== restored.nodes.length) return false;
+  const restoredById = new Map(restored.nodes.map((node) => [node.nodeId, node]));
+  for (const node of before.nodes) {
+    const other = restoredById.get(node.nodeId);
+    if (!other) return false;
+    if (JSON.stringify(restoreShape(node)) !== JSON.stringify(restoreShape(other))) return false;
+    if (intervention?.kind === 'text-set' && intervention.nodeId === node.nodeId && node.label !== other.label) return false;
+  }
+  const identity = (findings: Finding[]) => findings.map((finding) => `${finding.code}@${finding.nodeId}`).sort().join('|');
+  return identity(before.findings) === identity(restored.findings);
+}
+
 export function observationsEqual(left: TrialObservation, right: TrialObservation): boolean {
   return measurementsEqual(left.nodes, right.nodes) && findingsEqual(left.findings, right.findings);
 }
@@ -91,7 +125,13 @@ async function cdpNodeId(session: CDPSession, nodeId: string): Promise<number | 
   }) as { result: { objectId?: string } };
   const objectId = evaluated.result.objectId;
   if (!objectId) return null;
-  const requested = await session.send('DOM.requestNode', { objectId }) as { nodeId: number };
+  let requested = await session.send('DOM.requestNode', { objectId }) as { nodeId: number };
+  if (!requested.nodeId) {
+    // DOM.requestNode returns 0 until the client has requested the document (and again after a
+    // documentUpdated reset). Found on a real app where every declaration-off fell back to style-set.
+    await session.send('DOM.getDocument', { depth: 0 });
+    requested = await session.send('DOM.requestNode', { objectId }) as { nodeId: number };
+  }
   await session.send('Runtime.releaseObject', { objectId }).catch(() => undefined);
   return requested.nodeId || null;
 }
@@ -100,11 +140,33 @@ export async function openInterventionSession(page: Page): Promise<InterventionS
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');
+  await cdp.send('DOM.getDocument', { depth: 0 });
+  await setTransitionsFrozen(page, true);
   return { page, cdp, rollback: emptyRollback() };
 }
 
 export async function closeInterventionSession(session: InterventionSession): Promise<void> {
+  await setTransitionsFrozen(session.page, false).catch(() => undefined);
   await session.cdp.detach().catch(() => undefined);
+}
+
+const FREEZE_STYLE_ID = '__anwc_trial_no_transitions';
+
+/**
+ * Trials compare end states, so CSS transitions are switched off while a session is open. With
+ * Tailwind's `transition-all`, removing and restoring a padding animated for ~150 ms and the
+ * restore was measured mid-animation (found on a real app: every trial restore-failed).
+ */
+async function setTransitionsFrozen(page: Page, frozen: boolean): Promise<void> {
+  await page.evaluate(({ id, on }) => {
+    const existing = document.getElementById(id);
+    if (!on) { existing?.remove(); return; }
+    if (existing) return;
+    const style = document.createElement('style');
+    style.id = id;
+    style.textContent = '*, *::before, *::after { transition: none !important; }';
+    document.head.append(style);
+  }, { id: FREEZE_STYLE_ID, on: frozen });
 }
 
 export async function remeasureOnPage(page: Page, nodeIds: string[], options: RemeasureOptions = {}): Promise<RemeasureResult> {
@@ -225,13 +287,30 @@ async function restoreClassOff(session: InterventionSession): Promise<void> {
   await frames(session.page, 2);
 }
 
+/**
+ * Sets the element's own text and keeps its element children (an icon next to a label). The
+ * original child nodes are kept in the page and put back on restore, so React's references to
+ * them stay valid. Setting `textContent` deleted icons, and restore could not recreate them
+ * (found on a real app: every capacity slot after the first icon button was unknown).
+ */
 async function applyTextSet(session: InterventionSession, intervention: Extract<Intervention, { kind: 'text-set' }>): Promise<void> {
   const saved = await session.page.evaluate(({ nodeId, text }) => {
     const element = window.__ANWC__?.explain?.elementForNodeId(nodeId);
     if (!element) throw new Error('TEXT_TARGET_MISSING');
-    const before = element.textContent;
-    element.textContent = text;
-    return { nodeId, text: before };
+    const store = ((window as unknown as { __anwcTextRollback?: Map<string, Node[]> }).__anwcTextRollback ??= new Map());
+    const original = [...element.childNodes];
+    store.set(nodeId, original);
+    const replacement = document.createTextNode(text);
+    const firstText = original.find((child) => child.nodeType === Node.TEXT_NODE && (child.textContent ?? '').trim() !== '');
+    const kept = original.filter((child) => child.nodeType !== Node.TEXT_NODE);
+    if (!firstText) element.replaceChildren(...kept, replacement);
+    else {
+      const position = original.indexOf(firstText);
+      const before = original.slice(0, position).filter((child) => child.nodeType !== Node.TEXT_NODE);
+      const after = original.slice(position + 1).filter((child) => child.nodeType !== Node.TEXT_NODE);
+      element.replaceChildren(...before, replacement, ...after);
+    }
+    return { nodeId, text: original.map((child) => child.textContent ?? '').join('') };
   }, intervention);
   session.rollback.text.push(saved);
   await frames(session.page, 2);
@@ -241,10 +320,14 @@ async function restoreTextSet(session: InterventionSession): Promise<void> {
   const entries = [...session.rollback.text];
   session.rollback.text = [];
   await session.page.evaluate((rolled) => {
-    for (const entry of rolled) {
+    const store = (window as unknown as { __anwcTextRollback?: Map<string, Node[]> }).__anwcTextRollback;
+    for (const entry of rolled.reverse()) {
       const element = window.__ANWC__?.explain?.elementForNodeId(entry.nodeId);
+      const original = store?.get(entry.nodeId);
+      store?.delete(entry.nodeId);
       if (!element) continue;
-      element.textContent = entry.text;
+      if (original) element.replaceChildren(...original);
+      else element.textContent = entry.text;
     }
   }, entries);
   await frames(session.page, 2);
@@ -401,7 +484,7 @@ export async function runTrial(options: TrialRunOptions): Promise<Trial> {
     const verifyStart = performance.now();
     const restoredMeasure = await remeasureOnPage(options.page, options.nodeIds, options.remeasureOptions);
     restored = observationFromNodes(options.baseline, restoredMeasure.nodes);
-    restoreVerified = observationsEqual(before, restored);
+    restoreVerified = restoreMatches(before, restored, options.intervention);
     timings.verify = Math.round(performance.now() - verifyStart);
   } finally {
     if (ownsSession) await closeInterventionSession(session);

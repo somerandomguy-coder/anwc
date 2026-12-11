@@ -36,7 +36,7 @@ Root `package.json` scripts (run from the repo root):
 | `npm run anwc -- <command>` | Runs the CLI from source via `tsx`: `inspect`, `report`, `check`, `diff`, `doctor`, `studio`, `explain`, `sweep`, `align`, `blame`, `capacity`, `try`, `contract` (learn and check subcommands). |
 | `npm run demo` | Measures the seeded checkout defect, repairs a disposable copy under `artifacts/demo`, and runs `check --baseline`; exit 0 only for a verified repair whose independent click went from failing to working. The script header shows how to pause between steps. |
 | `npm run demo:cheat` | Same demo with a fake repair that hides the button; passes only if ANWC rejects it. |
-| `npm run demo:tools` | Runs `explain`, `sweep` and `align` on the seeded tools lab (`examples/tools-lab`) next to each healthy control; exit 0 only when every planted defect is found and every control is clean. |
+| `npm run demo:tools` | Runs `explain`, `sweep` (width, scroll, text-scale), `align`, `blame`, `capacity`, `contract` and `try` on the seeded tools lab (`examples/tools-lab`) next to each healthy control; exit 0 only when every planted defect is found and every control is clean. |
 | `npm run demo:explain` | The `explain` part of `demo:tools` only. |
 | `npm run demo:sweep` | The `sweep` part of `demo:tools` only. |
 | `npm run demo:align` | The `align` part of `demo:tools` only. |

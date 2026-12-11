@@ -50,22 +50,25 @@ Every finding names the element, its source `file:line:column`, the measurement,
 
 Intent is declared with plain attributes in JSX: `data-anwc-expect="interactive"`, `data-anwc-max-lines="2"`, and `data-anwc-allow="text-truncation"` for things that are deliberate.
 
-## Explain, sweep, align
+## Tools that answer why, where and what if
 
-Three commands that answer questions a test runner or a screenshot can't:
+Commands that answer questions a test runner or a screenshot can't. Status per tool is in [STATUS](docs/STATUS.md); only `blame` has both an independent oracle and a hand-checked real-app run so far.
 
 | Command | Question | Answer, as text |
 | --- | --- | --- |
-| `anwc explain URL` | Why is this button covered, and which fix would work? | The stacking contexts and the z-index or paint layer that put the blocker on top, the `styles.css` line of each deciding declaration, and measured what-ifs ("`button { z-index: 3 }` still blocked 25/25; `.summary-card { z-index: 3 }` unblocked"), checked against the browser's own hit test |
-| `anwc sweep URL` | At which widths does the layout break? | Every finding's exact width range to 1 px ("641-797 px"), each edge confirmed by the neighbouring width, and the media query that changes there |
-| `anwc align URL` | What is almost, but not quite, aligned? | Near-misses with numbers and source lines: "text start 3 px right of the edge shared by h3, p", "the gap before 'Audit log' is 12 px; the others are 16 px" |
+| `anwc explain URL` | Why is this button covered, and which fix would work? | The stacking contexts and the z-index or paint layer that put the blocker on top, the `styles.css` line of each deciding declaration, and measured what-ifs, checked against the browser's own hit test |
+| `anwc sweep URL` | At which widths (or scroll positions, or text sizes) does the layout break? | Every finding's exact range to 1 px ("641-797 px"), each edge confirmed by the neighbouring position, and the media query that changes there; `--axis scroll` and `--axis text-scale` |
+| `anwc align URL` | What is almost, but not quite, aligned? | Near-misses with numbers and source lines: "the gap before 'Audit log' is 12 px; the others are 16 px" |
+| `anwc blame URL` | Which CSS line causes this finding? | Turns off one author declaration or class at a time in the page, re-measures, restores: decisive, contributing and protective causes with source lines, ranked by what else they break. On a real trading dashboard it named `min-h-[360px]` at `TradingChart.tsx:291` for four covered tabs |
 | `anwc capacity URL` | How many characters or list items fit before it breaks? | Per width: characters of the slot's own words (or items in a `.map()` list) that still pass the nine rules, with the first finding code past the limit |
+| `anwc try URL --edit …` | What would this fix do across widths, before I edit the file? | Findings resolved, introduced and unchanged as width ranges, and which elements move. A prediction; only `check --baseline` grades a real edit |
+| `anwc contract learn\|check URL` | Did this build break a layout relation the last good build kept? | Relations learned from a healthy build (one per line, deletable), then the ones a later build breaks, with width ranges |
 
 ```bash
 npm run demo:tools
 ```
 
-runs explain, sweep and align on a seeded lab app (`examples/tools-lab`) next to healthy controls, offline. What each can't measure is in [PROTOCOL §12-14](docs/PROTOCOL.md): paint is never measured, what-ifs are not repairs, a sweep resizes one page rather than reloading it, and a near-miss is an inference from what is almost aligned, not a design check.
+runs all of them on a seeded lab app (`examples/tools-lab`) next to healthy controls, offline, and exits 0 only when every planted defect is found and every control is clean. What each can't measure is in [PROTOCOL §12-19](docs/PROTOCOL.md): paint is never measured, what-ifs and trials are not repairs, a sweep resizes one page rather than reloading it, and a near-miss is an inference, not a design check.
 
 ## How it works
 

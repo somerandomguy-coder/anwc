@@ -7,7 +7,8 @@ import {
   repeatWordsToLength,
   scopeNodeIds,
   firstScopedFinding,
-  capacityExitCode
+  capacityExitCode,
+  slotEvidence
 } from '../../packages/cli/src/capacity.js';
 import { capacityResultSchema, type Finding, type Measurement } from '../../packages/protocol/src/index.js';
 
@@ -102,5 +103,31 @@ describe('parseCapacityArguments and formatting', () => {
     });
     expect(formatCapacityText(sample)).toContain('@390 / @768');
     expect(capacityExitCode(sample)).toBe(0);
+  });
+});
+describe('slotEvidence (real apps over the node budget)', () => {
+  const tree = (truncatedId: string | null) => [
+    node({ nodeId: 'n0', parentNodeId: null, tag: 'main' }),
+    node({ nodeId: 'n1', parentNodeId: 'n0', tag: 'nav' }),
+    node({ nodeId: 'n2', parentNodeId: 'n1' }),
+    node({ nodeId: 'n3', parentNodeId: 'n2', tag: 'span' }),
+    node({ nodeId: 'n9', parentNodeId: 'n0', tag: 'section' })
+  ].map((entry) => entry.nodeId === truncatedId ? { ...entry, truncated: true as const } : entry);
+  const snap = (complete: boolean, settled: boolean, truncatedId: string | null) =>
+    ({ readiness: { settled }, coverage: { complete }, nodes: tree(truncatedId) });
+
+  test('a complete capture is complete for every slot', () => {
+    expect(slotEvidence(snap(true, true, null), 'n2')).toEqual({ settled: true, complete: true });
+  });
+  test('an incomplete capture is still complete for a slot whose scope was fully captured', () => {
+    expect(slotEvidence(snap(false, true, 'n9'), 'n2')).toEqual({ settled: true, complete: true });
+  });
+  test('a truncated ancestor or descendant in scope makes the slot incomplete', () => {
+    expect(slotEvidence(snap(false, true, 'n1'), 'n2').complete).toBe(false);
+    expect(slotEvidence(snap(false, true, 'n3'), 'n2').complete).toBe(false);
+  });
+  test('a slot missing from the capture is incomplete, and unsettled stays unsettled', () => {
+    expect(slotEvidence(snap(false, true, null), 'n42').complete).toBe(false);
+    expect(slotEvidence(snap(false, false, 'n9'), 'n2')).toEqual({ settled: false, complete: true });
   });
 });

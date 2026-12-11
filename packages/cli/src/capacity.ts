@@ -238,6 +238,24 @@ export function firstScopedFinding(findings: Finding[], slotNodeId: string, node
 
 type CaptureEvidence = { settled: boolean; complete: boolean };
 
+/**
+ * Evidence for one slot. A capture over the node budget is incomplete as a whole, but the slot's
+ * own result is still measured when every node in its trial scope (ancestors up to the scroll
+ * container, plus descendants) was captured: the runtime marks `truncated` on the nearest captured
+ * ancestor of any skipped node, so no truncated node in scope means nothing in scope was skipped.
+ */
+export function slotEvidence(
+  snapshot: { readiness: { settled: boolean }; coverage: { complete: boolean }; nodes: Measurement[] },
+  slotNodeId: string
+): CaptureEvidence {
+  const settled = snapshot.readiness.settled;
+  if (snapshot.coverage.complete) return { settled, complete: true };
+  const byId = new Map(snapshot.nodes.map((node) => [node.nodeId, node]));
+  if (!byId.has(slotNodeId)) return { settled, complete: false };
+  const scope = trialScopeNodeIds(slotNodeId, snapshot.nodes);
+  return { settled, complete: [...scope].every((id) => byId.has(id) && !byId.get(id)!.truncated) };
+}
+
 function rawCaptureFromSnapshot(snapshot: Snapshot): RawCapture {
   const { findings: _findings, timingsMs, ...capture } = snapshot;
   return rawCaptureSchema.parse({
@@ -314,7 +332,7 @@ async function measureTextCapacity(
 
   const baseline = await probe(now);
   if (!baseline.outcome.trial.evidenceComplete) {
-    return { status: 'unknown', width, reason: 'Capture was unsettled or incomplete.', trial: baseline.outcome.trial };
+    return { status: 'unknown', width, reason: 'The capture was unsettled, or nodes around this slot were not captured (node budget).', trial: baseline.outcome.trial };
   }
   const alreadyOver = baseline.finding;
   if (runBroken.value) return { status: 'unknown', width, reason: 'A trial could not restore the page.', trial: baseline.outcome.trial };
@@ -344,8 +362,11 @@ async function measureTextCapacity(
     return { status: 'unknown', width, reason: 'No finding below 4096 characters.', trial: coarse[coarse.length - 1] ? (await probe(high / 2)).outcome.trial : null };
   }
 
-  let low = 0;
-  let hi = baseline.finding ? now : high;
+  // Search between the longest length measured clean and the first length measured with a finding.
+  // Starting at 0 let a finding at some very short text (a narrower button under an overlay) pull
+  // `fits` below the slot's current, clean text (found on a real app: "New note" fits 0 of 8).
+  let low = baseline.finding ? 0 : now;
+  let hi = baseline.finding ? now : (firstFindingAt ?? high);
   while (low + 1 < hi) {
     const mid = Math.floor((low + hi) / 2);
     const sample = await probe(mid);
@@ -389,7 +410,7 @@ async function measureItemCapacity(
     disturbed: false,
     evidenceComplete: captureEvidence.settled && captureEvidence.complete
   };
-  if (!captureTrial.evidenceComplete) return { status: 'unknown', width, reason: 'Capture was unsettled or incomplete.', trial: captureTrial };
+  if (!captureTrial.evidenceComplete) return { status: 'unknown', width, reason: 'The capture was unsettled, or nodes around this slot were not captured (node budget).', trial: captureTrial };
   const alreadyOver = Boolean(itemFinding(baselineFindings));
 
   const probeExtra = async (extra: number) => {
@@ -480,11 +501,10 @@ export async function capacityUrl(options: CapacityCommandOptions): Promise<Capa
           const snapshot = await snapshotPage(opened, options.inspect);
           const baseline = rawCaptureFromSnapshot(snapshot);
           const runner = new TrialRunner(opened.page, baseline, session);
-          const captureEvidence = { settled: snapshot.readiness.settled, complete: snapshot.coverage.complete };
           if (slot.kind === 'text') {
-            byWidth.push(await measureTextCapacity(runner, captureEvidence, slot, snapshot.nodes, width, null, runBroken));
+            byWidth.push(await measureTextCapacity(runner, slotEvidence(snapshot, slot.element.nodeId), slot, snapshot.nodes, width, null, runBroken));
           } else if (slot.kind === 'items') {
-            byWidth.push(await measureItemCapacity(runner, captureEvidence, slot, snapshot.nodes, snapshot.findings, width, runBroken));
+            byWidth.push(await measureItemCapacity(runner, slotEvidence(snapshot, slot.element.nodeId), slot, snapshot.nodes, snapshot.findings, width, runBroken));
           }
           measureMs += Math.round(performance.now() - widthStarted);
           if (runBroken.value) break;
@@ -501,9 +521,8 @@ export async function capacityUrl(options: CapacityCommandOptions): Promise<Capa
           const snapshot = await snapshotPage(opened, options.inspect);
           const baseline = rawCaptureFromSnapshot(snapshot);
           const runner = new TrialRunner(opened.page, baseline, session);
-          const captureEvidence = { settled: snapshot.readiness.settled, complete: snapshot.coverage.complete };
           const letters = 'a';
-          byWidth.push(await measureTextCapacity(runner, captureEvidence, wordSlot, snapshot.nodes, width, letters, runBroken));
+          byWidth.push(await measureTextCapacity(runner, slotEvidence(snapshot, wordSlot.element.nodeId), wordSlot, snapshot.nodes, width, letters, runBroken));
           if (runBroken.value) break;
         }
         bySlot.push({ slotId: wordSlot.id, byWidth });

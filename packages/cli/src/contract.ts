@@ -175,11 +175,18 @@ function betweenBreakpoints(widths: number[], breakpoints: number[]): Array<{ fr
   return segments;
 }
 
+/**
+ * Learning needs a settled frame where the relation holds. An incomplete frame (a page over the
+ * node budget) still counts: every predicate needs its elements present and visible, and the runtime
+ * marks the nearest captured ancestor of skipped nodes `truncated`, which `stampedVisible` excludes.
+ */
 function holdsForAllWidths(frames: ContractFrame[], predicate: (frame: ContractFrame) => boolean): boolean {
-  return frames.every((frame) => frame.settled && frame.complete && predicate(frame));
+  return frames.length > 0 && frames.every((frame) => frame.settled && predicate(frame));
 }
 
-function failureRanges(frames: ContractFrame[], range: { from: number; to: number }, predicate: (frame: ContractFrame) => boolean): WidthInterval[] {
+type FrameVerdict = 'ok' | 'fail' | 'unknown';
+
+function failureRanges(frames: ContractFrame[], range: { from: number; to: number }, predicate: (frame: ContractFrame) => FrameVerdict): WidthInterval[] {
   const widths = [...new Set(frames.map((frame) => frame.width))].sort((a, b) => a - b).filter((width) => width >= range.from && width <= range.to);
   const failing: WidthInterval[] = [];
   let start: number | null = null;
@@ -191,8 +198,13 @@ function failureRanges(frames: ContractFrame[], range: { from: number; to: numbe
   };
   for (const width of widths) {
     const slice = frames.filter((frame) => frame.width === width);
-    const ok = slice.length > 0 && slice.every((frame) => frame.settled && frame.complete && predicate(frame));
-    if (!ok) {
+    const verdicts = slice.map(predicate);
+    if (verdicts.length === 0 || verdicts.includes('unknown')) {
+      // No trustworthy evidence at this width: neither broken nor clean, and it ends any open range.
+      flush();
+      continue;
+    }
+    if (verdicts.includes('fail')) {
       if (start === null) start = width;
       last = width;
     } else flush();
@@ -226,12 +238,10 @@ export function inferLayoutRelations(frames: ContractFrame[], breakpoints: numbe
       const match = pick(width);
       return match ? pointerReachable(match) : false;
     };
-    const widthFrames = defaultFrames.filter((frame) => viewportOk(frame.width));
-    if (widthFrames.length > 0 && holdsForAllWidths(widthFrames, (frame) => viewportOk(frame.width))) {
+    if (holdsForAllWidths(defaultFrames, (frame) => viewportOk(frame.width))) {
       lines.push({ kind: 'stays-in-viewport', subjects: [ref], range: fullRange, state: 'default' });
     }
-    const reachFrames = defaultFrames.filter((frame) => reachableOk(frame.width));
-    if (reachFrames.length > 0 && holdsForAllWidths(reachFrames, (frame) => reachableOk(frame.width))) {
+    if (holdsForAllWidths(defaultFrames, (frame) => reachableOk(frame.width))) {
       lines.push({ kind: 'stays-reachable', subjects: [ref], range: fullRange, state: 'default' });
     }
   }
@@ -244,16 +254,18 @@ export function inferLayoutRelations(frames: ContractFrame[], breakpoints: numbe
       if (!child.parentNodeId) continue;
       const parent = byId.get(child.parentNodeId);
       if (!parent || !stampedVisible(parent)) continue;
-      const holds = defaultFrames.every((frame) => {
+      const holds = holdsForAllWidths(defaultFrames, (frame) => {
         const current = nodesAt(frame.width);
         const left = child.semanticKey
           ? current.find((node) => node.semanticKey === child.semanticKey)
           : current.filter((node) => node.siteId === child.siteId).length === 1 ? current.find((node) => node.siteId === child.siteId) : undefined;
         const par = left?.parentNodeId ? current.find((node) => node.nodeId === left.parentNodeId) : null;
-        return Boolean(left?.box && par?.box && insideBox(left.box, par.box));
+        return Boolean(left?.box && par?.box && stampedVisible(left) && stampedVisible(par) && insideBox(left.box, par.box));
       });
       if (!holds) continue;
-      if (lines.some((line) => line.kind === 'inside' && line.subjects[0]?.semanticKey === child.semanticKey)) continue;
+      // Dedupe by author key, else by source site: unkeyed elements all have semanticKey null.
+      const identity = child.semanticKey ?? child.siteId;
+      if (lines.some((line) => line.kind === 'inside' && (line.subjects[0]?.semanticKey ?? line.subjects[0]?.source.siteId) === identity)) continue;
       lines.push({
         kind: 'inside',
         subjects: [elementRef(child)],
@@ -279,7 +291,7 @@ export function inferLayoutRelations(frames: ContractFrame[], breakpoints: numbe
           const b = siblings[j]!;
           const key = [a.semanticKey ?? a.siteId, b.semanticKey ?? b.siteId].sort().join('|');
           if (lines.some((line) => line.kind === 'no-overlap' && line.subjects.map((ref) => ref.semanticKey ?? ref.source.siteId).sort().join('|') === key)) continue;
-          const holds = defaultFrames.every((frame) => {
+          const holds = holdsForAllWidths(defaultFrames, (frame) => {
             const current = nodesAt(frame.width);
             const left = current.find((node) => node.semanticKey === a.semanticKey) ?? current.find((node) => node.siteId === a.siteId);
             const right = current.find((node) => node.semanticKey === b.semanticKey) ?? current.find((node) => node.siteId === b.siteId);
@@ -296,7 +308,7 @@ export function inferLayoutRelations(frames: ContractFrame[], breakpoints: numbe
     if (group.length < 2 || new Set(group.map((node) => node.tag)).size !== 1) continue;
     const ref = elementRef(group[0]!);
     ref.instanceCount = group.length;
-    const widthEqual = defaultFrames.every((frame) => {
+    const widthEqual = holdsForAllWidths(defaultFrames, (frame) => {
       const inst = instancesBySite(nodesAt(frame.width)).get(group[0]!.siteId!) ?? [];
       if (inst.length !== group.length) return false;
       const widths = inst.map((node) => node.box?.width ?? -1);
@@ -307,7 +319,7 @@ export function inferLayoutRelations(frames: ContractFrame[], breakpoints: numbe
     const sameParent = group.every((node) => node.parentNodeId === group[0]!.parentNodeId);
     const ordered = [...group].sort((a, b) => (a.box?.x ?? 0) - (b.box?.x ?? 0));
     if (sameParent && ordered.length >= 3 && arrangement(ordered) === 'row') {
-      const gapsEqual = defaultFrames.every((frame) => {
+      const gapsEqual = holdsForAllWidths(defaultFrames, (frame) => {
         const inst = [...(instancesBySite(nodesAt(frame.width)).get(group[0]!.siteId!) ?? [])].sort((a, b) => (a.box?.x ?? 0) - (b.box?.x ?? 0));
         if (inst.length !== group.length) return false;
         const gaps = inst.slice(1).map((node, index) => node.box!.x - (inst[index]!.box!.x + inst[index]!.box!.width));
@@ -348,6 +360,26 @@ export function matchContractElement(ref: ContractElementRef, nodes: Measurement
     && basename(node.source.file) === basename(ref.source.file) && node.tag === ref.tag);
   if (ref.instanceCount !== undefined && ref.instanceCount > 1) return bySource;
   return bySource.length === 1 ? bySource : [];
+}
+
+/** Whether every element the relation reads was captured whole in this frame (see holdsForAllWidths). */
+export function relationCaptured(line: LayoutContractLine, frame: ContractFrame): boolean {
+  for (const ref of line.subjects) {
+    const matches = matchContractElement(ref, frame.nodes);
+    if (matches.length !== (ref.instanceCount ?? 1) || matches.some((node) => node.truncated)) return false;
+    if (line.kind === 'inside') {
+      const parent = frame.nodes.find((node) => node.nodeId === matches[0]!.parentNodeId);
+      if (!parent || parent.truncated) return false;
+    }
+  }
+  return true;
+}
+
+/** `unknown` when the frame is unsettled, or incomplete and missing part of this relation. */
+export function relationVerdict(line: LayoutContractLine, frame: ContractFrame): FrameVerdict {
+  if (!frame.settled) return 'unknown';
+  if (!frame.complete && !relationCaptured(line, frame)) return 'unknown';
+  return evaluateRelation(line, frame).ok ? 'ok' : 'fail';
 }
 
 function evaluateRelation(line: LayoutContractLine, frame: ContractFrame): { ok: boolean; message?: string } {
@@ -429,7 +461,7 @@ export function checkLayoutContract(contract: LayoutContract, frames: ContractFr
     }
   if (!lineResolvable) continue;
     const slice = frames.filter((frame) => frame.state === line.state);
-    const ranges = failureRanges(slice, line.range, (frame) => evaluateRelation(line, frame).ok);
+    const ranges = failureRanges(slice, line.range, (frame) => relationVerdict(line, frame));
     if (ranges.length === 0) continue;
     const sample = evaluateRelation(line, slice.find((frame) => frame.width === ranges[0]!.from) ?? slice[0]!);
     broken.push({
