@@ -89,8 +89,11 @@ html.sticky-scroll-pad { scroll-padding-top: 72px; }
 .sticky-body::after { content: ''; display: block; height: 120vh; }
 .sticky-bar { box-shadow: 0 1px 0 #d8dde8; }
 
-/* text-scale: a nowrap nav clips when the root font-size grows. */
-.top-nav { display: flex; flex-wrap: wrap; gap: 12px; max-width: 340px; font-size: 0.875rem; }
+/* text-scale: a nowrap nav clips when the root font-size grows.
+   Monospace fonts with a 0.6em advance on every CI OS (Courier New on Windows, Liberation Mono or
+   DejaVu Sans Mono on Ubuntu) keep the seeded edge independent of the platform's system-ui metrics:
+   "Docs" ends at 23 x 0.6 x 14px + 3 x 12px gaps = 229 px at 100%, so it fits in 272 px and clips from ~123%. */
+.top-nav { display: flex; flex-wrap: wrap; gap: 12px; max-width: 340px; font-size: 0.875rem; font-family: "Courier New", "Liberation Mono", "DejaVu Sans Mono", monospace; }
 .top-nav a { color: #23395d; text-decoration: none; padding: 4px 0; }
-.top-nav.tight { flex-wrap: nowrap; overflow: hidden; max-width: 220px; white-space: nowrap; }
+.top-nav.tight { flex-wrap: nowrap; overflow: hidden; max-width: 272px; white-space: nowrap; }
 #status { margin-top: 24px; font-weight: 700; }

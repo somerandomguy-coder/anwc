@@ -107,7 +107,8 @@ test.describe('anwc sweep', () => {
     expect(result.summary.evidenceComplete).toBe(true);
     const clipped = result.findings.find((finding) => finding.code === 'TEXT_CLIPPED' && finding.target.label === 'Docs')!;
     expect(clipped).toBeDefined();
-    expect(clipped.ranges[0]!.from).toBeGreaterThanOrEqual(100);
+    // Seeded to fit at 100% and clip once the root font grows (about 123% with the lab's 0.6em monospace nav).
+    expect(clipped.ranges[0]!.from).toBeGreaterThan(100);
 
     const hasTextClip = async (percent: number) => {
       const codes = await freshCodesAtViewport(360, 'nav-docs', `${scaleUrl}&rootFont=${percent}`, 700);
