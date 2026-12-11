@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANWC 0.1 → 0.2: what changed</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1d212a; --line: #2a2f3a;
+    --ink: #eceef2; --muted: #9aa3b2; --faint: #6b7385;
+    --old: #8a94a6; --new: #7cc4ff; --good: #6fd39a; --warn: #f2c26b; --bad: #f28b82;
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+    --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #07080b; color: var(--ink); font-family: var(--sans); overflow: hidden; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: center; }
+  .slide { position: absolute; inset: 0; background: var(--bg); padding: 56px 72px 64px; display: none; flex-direction: column; border-radius: 6px; }
+  .slide.active { display: flex; }
+  .kicker { font: 600 13px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--new); margin-bottom: 14px; }
+  h1 { font-size: 64px; line-height: 1.04; letter-spacing: -.02em; font-weight: 700; }
+  h2 { font-size: 38px; line-height: 1.12; letter-spacing: -.01em; font-weight: 700; margin-bottom: 26px; }
+  h3 { font-size: 19px; font-weight: 650; margin-bottom: 8px; }
+  p, li { font-size: 20px; line-height: 1.5; color: var(--muted); }
+  b, strong { color: var(--ink); font-weight: 650; }
+  code, .mono { font-family: var(--mono); font-size: .9em; color: var(--ink); }
+  ul { list-style: none; }
+  ul.dots li { padding-left: 22px; position: relative; margin-bottom: 8px; }
+  ul.dots li::before { content: ""; position: absolute; left: 0; top: .62em; width: 8px; height: 8px; border-radius: 2px; background: var(--faint); }
+  .grow { flex: 1; min-height: 0; }
+  .row { display: flex; gap: 24px; }
+  .col { flex: 1; min-width: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; }
+  .panel.old { border-top: 4px solid var(--old); }
+  .panel.new { border-top: 4px solid var(--new); }
+  .tag { display: inline-block; font: 600 12px/1 var(--mono); padding: 5px 8px; border-radius: 5px; letter-spacing: .04em; }
+  .tag.old { background: #2a2f3a; color: var(--old); }
+  .tag.new { background: #12324a; color: var(--new); }
+  .tag.good { background: #163626; color: var(--good); }
+  .tag.warn { background: #3a2f16; color: var(--warn); }
+  .tag.bad { background: #3d1f1d; color: var(--bad); }
+  .term { background: #0b0d11; border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; font: 14.5px/1.6 var(--mono); color: #c9d1dc; white-space: pre; overflow: hidden; }
+  .term .c { color: var(--faint); }
+  .term .g { color: var(--good); }
+  .term .y { color: var(--warn); }
+  .term .b { color: var(--new); }
+  .term .r { color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 17.5px; vertical-align: top; }
+  th { font: 600 12.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); padding-top: 0; }
+  td { color: var(--muted); }
+  td:first-child { color: var(--ink); font-weight: 600; }
+  .cmd { font: 600 15px/1 var(--mono); color: var(--ink); }
+  .big { font-size: 26px; line-height: 1.4; color: var(--ink); }
+  .note { font-size: 15px; color: var(--faint); margin-top: auto; padding-top: 14px; }
+  .loop { display: flex; align-items: center; gap: 14px; margin: 10px 0 28px; }
+  .step { flex: 1; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 18px; text-align: center; }
+  .step .n { font: 700 13px/1 var(--mono); color: var(--new); margin-bottom: 8px; }
+  .step .t { font-size: 20px; font-weight: 650; }
+  .step .s { font-size: 14.5px; color: var(--muted); margin-top: 6px; line-height: 1.35; }
+  .arrow { color: var(--faint); font-size: 26px; }
+  .stat { font-size: 54px; font-weight: 750; letter-spacing: -.02em; line-height: 1; }
+  .stat small { font-size: 18px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .vs { display: flex; align-items: center; justify-content: center; font: 700 15px/1 var(--mono); color: var(--faint); width: 34px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .cards .panel p { font-size: 16.5px; line-height: 1.45; }
+  .cards .panel .cmd { margin-bottom: 10px; display: block; }
+  .ex { margin-top: 12px; font: 13.5px/1.5 var(--mono); color: #c9d1dc; background: #0b0d11; border-radius: 8px; padding: 10px 12px; border: 1px solid var(--line); }
+  #hud { position: fixed; right: 18px; bottom: 14px; font: 12px/1 var(--mono); color: #4b5262; user-select: none; }
+  #bar { position: fixed; left: 0; bottom: 0; height: 3px; background: var(--new); transition: width .2s; }
+  @media print {
+    html, body { overflow: visible; background: #fff; }
+    #stage { position: static; transform: none !important; width: auto; height: auto; }
+    .slide { display: flex !important; position: relative; width: 1280px; height: 720px; page-break-after: always; border-radius: 0; }
+    #hud, #bar { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- 1 -->
+<section class="slide">
+  <div class="kicker">ANWC · release 0.2.0-alpha.0 · 2026-12-12</div>
+  <div class="grow" style="display:flex;flex-direction:column;justify-content:center">
+    <h1>From <span style="color:var(--old)">“what is broken”</span><br>to <span style="color:var(--new)">“why, where, and what if”</span></h1>
+    <p class="big" style="margin-top:28px;color:var(--muted)">What changed between 0.1 and 0.2 of the UI verifier for AI coding agents.</p>
+  </div>
+  <p class="note">← → or space to move · F for full screen · this file prints one slide per page</p>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="kicker">The problem, in one slide</div>
+  <h2>AI agents edit UI code without seeing the result</h2>
+  <div class="row grow">
+    <div class="col">
+      <ul class="dots">
+        <li>A screenshot doesn’t show that an <b>invisible element sits on top of a button</b>.</li>
+        <li>An agent asked to fix a covered button can <b>“fix” it by hiding it</b>, and a screenshot test passes.</li>
+        <li>Layout bugs appear at <b>some widths only</b>, or once text gets longer.</li>
+      </ul>
+    </div>
+    <div class="col panel">
+      <h3>What ANWC is</h3>
+      <p>A dev-only <b>Vite plugin</b> that tags every JSX element with its file and line, plus a <b>headless Chromium</b> that measures the page and applies <b>nine rules</b> (covered, clipped, off-screen…). Every finding points at a line of code. No model in the loop: same page, same answer.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="kicker">Side by side</div>
+  <h2>0.1 observed the page. 0.2 also experiments on it.</h2>
+  <div class="row grow">
+    <div class="col panel old">
+      <span class="tag old">0.1.0 · 2026-11-30</span>
+      <h3 style="margin-top:14px">6 commands</h3>
+      <p class="mono" style="font-size:16px;color:var(--ink);margin-bottom:14px">inspect · report · check · diff · doctor · studio</p>
+      <ul class="dots">
+        <li><b>What</b> is broken, and on <b>which line</b></li>
+        <li>Is a fix <b>real</b>? <code>check --baseline</code> needs a real click that went from failing to working</li>
+        <li>Catches cheats: hiding, deleting, disabling the button</li>
+        <li>One width at a time</li>
+      </ul>
+    </div>
+    <div class="vs">vs</div>
+    <div class="col panel new">
+      <span class="tag new">0.2.0-alpha.0 · 2026-12-12</span>
+      <h3 style="margin-top:14px">13 commands (+7)</h3>
+      <p class="mono" style="font-size:16px;color:var(--ink);margin-bottom:14px">everything in 0.1 + explain · sweep · align · <span style="color:var(--new)">blame · capacity · try · contract</span></p>
+      <ul class="dots">
+        <li><b>Why</b> it’s broken: the stacking, and the CSS line that causes it</li>
+        <li><b>Where</b> it breaks: exact widths, scroll positions, text sizes</li>
+        <li><b>What if</b>: test an edit, or longer text, before touching the file</li>
+        <li><b>Did this build break</b> a layout rule the last good build kept?</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="kicker">Side by side · same real bug</div>
+  <h2>A trading dashboard: four tabs covered by a chart</h2>
+  <div class="row grow">
+    <div class="col" style="display:flex;flex-direction:column">
+      <span class="tag old" style="align-self:flex-start;margin-bottom:10px">0.1 tells you</span>
+<div class="term grow"><span class="c">$ anwc inspect http://…/ --viewport 1440x900</span>
+
+<span class="y">WARNING</span> <span class="r">POINTER_PARTIALLY_BLOCKED</span> &lt;button&gt;
+  "Positions"  BottomPanels.tsx:35:11
+  20/25 pointer samples blocked
+  blocker: &lt;svg&gt; TradingChart.tsx:292:9
+
+<span class="c">… and the same for 3 more tabs.</span>
+<span class="c">Which CSS line lets the chart reach</span>
+<span class="c">the tabs? Not answered.</span></div>
+    </div>
+    <div class="col" style="display:flex;flex-direction:column">
+      <span class="tag new" style="align-self:flex-start;margin-bottom:10px">0.2 also tells you</span>
+<div class="term grow"><span class="c">$ anwc blame http://…/ --finding f_n1417_…</span>
+
+decisive causes, fewest side effects first
+ 1 <span class="b">.md:flex</span>             App.tsx:84
+ 2 <span class="g">.min-h-[360px]</span>       TradingChart.tsx:291
+ 3 <span class="b">.h-[430px]</span>           App.tsx:87
+protective
+   <span class="y">py-1</span> on the tab      20 → 25 blocked samples
+
+<span class="c">21 s · page put back and checked after each trial</span></div>
+    </div>
+  </div>
+  <p class="note">Hand check: deleting <code>min-h-[360px]</code> in a copy of the app removed all four findings; putting it back brought them back. (<code>.md:flex</code> is the switch to the desktop layout: true, but not the fix.)</p>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="kicker">New · look deeper</div>
+  <h2>Three tools that read the page more closely</h2>
+  <div class="cards grow">
+    <div class="panel">
+      <span class="cmd">anwc explain</span>
+      <p><b>Why is the blocker on top?</b> The stacking contexts and the z-index or layer that decides it, with stylesheet lines, and which style changes would unblock the button, checked with the browser’s own hit test.</p>
+    </div>
+    <div class="panel">
+      <span class="cmd">anwc sweep</span>
+      <p><b>At which widths does it break?</b> Exact ranges to 1 px, and the media query that changes at each edge. New in 0.2: <code>--axis scroll</code> and <code>--axis text-scale</code>.</p>
+      <div class="ex">TEXT_CLIPPED  641–797 px</div>
+    </div>
+    <div class="panel">
+      <span class="cmd">anwc align</span>
+      <p><b>What is almost aligned?</b> Near-misses a reviewer would spot, with numbers and source lines.</p>
+      <div class="ex">gap before "Audit log" is 12 px;<br>the others are 16 px</div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="kicker">New · experiments on the page</div>
+  <h2>One engine: change it, measure it, undo it, prove the undo</h2>
+  <div class="loop">
+    <div class="step"><div class="n">1</div><div class="t">Change</div><div class="s">turn one CSS line off, set longer text, add list items</div></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="n">2</div><div class="t">Measure</div><div class="s">the same nine rules, on the nodes that matter</div></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="n">3</div><div class="t">Undo</div><div class="s">put the page back exactly</div></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="n">4</div><div class="t">Prove</div><div class="s">re-measure; if it isn’t identical, the result is “unknown”, never a guess</div></div>
+  </div>
+  <div class="cards">
+    <div class="panel"><span class="cmd">blame</span><p>Which CSS line causes this finding, and what else removing it would break.</p></div>
+    <div class="panel"><span class="cmd">capacity</span><p>How many characters or list items fit at each width before something breaks.</p></div>
+    <div class="panel"><span class="cmd">try</span><p>What a proposed edit would fix, break or move across widths, without editing the file.</p></div>
+  </div>
+  <p class="note">Plus <code>contract</code>: learn layout rules from a good build (“the input stays inside its box”), then check the next build against them.</p>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <div class="kicker">New · capacity and contract, checked on a real app</div>
+  <h2>Predictions that matched real edits</h2>
+  <div class="row grow">
+    <div class="col panel">
+      <span class="cmd">anwc capacity</span>
+      <p style="margin:10px 0 14px">Meeting-notes app, header button <b>“Import audio/video”</b>, phone width 390 px:</p>
+      <div class="stat">93 <small>characters fit, then TEXT_CLIPPED</small></div>
+      <p style="margin-top:16px">Then we wrote real text into the app’s translation file:</p>
+<div class="term" style="margin-top:10px">92 chars  <span class="g">clean</span>
+93 chars  <span class="g">clean</span>
+94 chars  <span class="r">TEXT_CLIPPED</span></div>
+    </div>
+    <div class="col panel">
+      <span class="cmd">anwc contract learn | check</span>
+      <p style="margin:10px 0 14px">Learned <b>50 layout relations</b> from the healthy build (320–1440 px), then checked:</p>
+<div class="term">unchanged build         <span class="g">0 broken</span>
+colour-only edit        <span class="g">0 broken</span>
+min-w-[700px] on input  <span class="r">1 broken</span>
+  input Home.tsx:64 leaves
+  its label by up to 441 px</div>
+      <p style="margin-top:14px">It flagged exactly the relation the edit broke, and nothing else.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <div class="kicker">Honest status</div>
+  <h2>What is proven, and what isn’t</h2>
+  <table>
+    <tr><th>Tool</th><th>Lab check (known answer)</th><th>Real app, checked by hand</th><th>Status</th></tr>
+    <tr><td class="mono">blame</td><td>81 / 81 causes agree</td><td>named <code>min-h-[360px]</code>; removing it fixed all 4 tabs</td><td><span class="tag good">validated</span></td></tr>
+    <tr><td class="mono">capacity</td><td>N clean, N+1 reported</td><td>93 clean, 94 clipped (one slot)</td><td><span class="tag good">validated on one slot</span></td></tr>
+    <tr><td class="mono">contract</td><td>browser tests only</td><td>0 false alarms; caught the 1 real break</td><td><span class="tag warn">built, hand-checked</span></td></tr>
+    <tr><td class="mono">try</td><td>4 / 4 within 1 px</td><td>right at 1200 and 1440 px, <b>wrong at 900 px</b> (chart sized by JavaScript)</td><td><span class="tag warn">built, one miss</span></td></tr>
+    <tr><td class="mono">sweep axes</td><td>browser tests</td><td>ran; scroll axis can’t follow inner scrollers</td><td><span class="tag warn">built</span></td></tr>
+  </table>
+  <p class="note">Getting there found 10 bugs in the new tools on two real apps (blame went from 16 minutes to 21 seconds per finding). All are fixed, and each has its own entry in the bug ledger.</p>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <div class="kicker">What we don’t claim</div>
+  <h2>Limits, said out loud</h2>
+  <div class="row grow">
+    <div class="col">
+      <ul class="dots">
+        <li><b>Not yet measured:</b> whether agents fix bugs faster or more often with ANWC. That is the next study.</li>
+        <li><b>“0 findings”</b> means nothing found within what ANWC measures, not “the UI is correct”.</li>
+        <li><b>Layout, not pixels:</b> it measures boxes and what a click would hit, not paint or colour.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <ul class="dots">
+        <li><b>Big pages:</b> over 1,500 elements, results are partial, and ANWC says so instead of reporting clean.</li>
+        <li><b>Live pages:</b> if the page changes by itself during a run (a reminder pops up, prices tick), affected results are “unknown”.</li>
+        <li><b>Stack:</b> React + Vite, Chromium.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <div class="kicker">Try it</div>
+  <h2>Offline demos, about 10 seconds each</h2>
+  <div class="row grow">
+    <div class="col">
+<div class="term"><span class="c"># a real fix, verified by a real click</span>
+npm run demo
+
+<span class="c"># a fake fix that hides the button: rejected</span>
+npm run demo:cheat
+
+<span class="c"># every new tool on planted bugs + healthy twins</span>
+npm run demo:tools</div>
+    </div>
+    <div class="col panel">
+      <h3>Get 0.2.0-alpha.0</h3>
+      <p>Tarballs on the GitHub release <code>v0.2.0-alpha.0</code> (not on npm). Changes and known limits: <code>CHANGELOG.md</code>. What works, with evidence: <code>docs/STATUS.md</code>.</p>
+      <h3 style="margin-top:22px">Next</h3>
+      <p>A study with real agents, each doing the same UI-bug tasks with and without ANWC, to measure whether it actually helps.</p>
+    </div>
+  </div>
+</section>
+
+</div>
+<div id="bar"></div>
+<div id="hud"></div>
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const stage = document.getElementById('stage');
+  let index = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+  function fit() {
+    const s = Math.min(innerWidth / 1280, innerHeight / 720) * 0.96;
+    stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+  }
+  function show(i) {
+    index = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((el, n) => el.classList.toggle('active', n === index));
+    document.getElementById('hud').textContent = `${index + 1} / ${slides.length}`;
+    document.getElementById('bar').style.width = `${((index + 1) / slides.length) * 100}%`;
+    history.replaceState(null, '', `#${index + 1}`);
+  }
+  addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(index + 1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(index - 1); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length - 1);
+    else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+  });
+  addEventListener('click', (e) => { if (e.clientX > innerWidth / 3) show(index + 1); else show(index - 1); });
+  addEventListener('resize', fit);
+  fit(); show(index);
+</script>
+</body>
+</html>
