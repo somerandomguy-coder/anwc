@@ -4,6 +4,12 @@
 
 Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at the top, with some late-November entries appended at the end.
 
+## 2026-12-11 — V1: blame oracle (branch `tools2/v1-blame-oracle`)
+
+- **Oracle:** seeded fast-check corpus (`tests/property/blame-cases.ts`, 50 cases at default budget) served from `tests/fixtures/blame-corpus`; each in-page **decisive** `declaration-off` cause is checked by deleting its stylesheet line and re-running `inspect`. **Agreement: 81/81** decisive causes (`tests/browser/blame.property.spec.ts`, 46/50 generated layouts showed `CLIPPED_BY_ANCESTOR`). Redundant `white-space` contributing cause verified with the same delete-line oracle; `--pairs` budget exercised via `pairAttemptsReserved` and PROTOCOL §16 limit on pair **execution**.
+- **Commands (worktree `.worktrees/tools2-v1`, Windows 11, PowerShell, Node 24.23):** `npm run typecheck` → exit 0; `npx vitest run tests/unit/blame.test.ts tests/unit/blame.property.test.ts` → exit 0 (11 tests); `npx playwright test tests/browser/blame.property.spec.ts` → exit 0 (2 passed, ~11.5 min); `npx playwright test tests/browser/blame.spec.ts` → exit 0 (2 passed).
+- **Not verified:** real-app blame (V5); pair trial execution (two removals before one re-measure); grid layouts with `?grid=1` against a one-line file delete (generator keeps `grid` off; see PROTOCOL §16).
+
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
 ## 2026-12-11 — I1 integrate tools round 2 (branch `tools2/integration`, worktree `.worktrees/tools2-i1`)

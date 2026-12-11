@@ -29,6 +29,14 @@ const ACTIONABLE = new Set(['error', 'warning']);
 const MAG_EPSILON = 0.5;
 const PAIR_BUDGET = 200;
 
+/** Pair trial slots reserved when every single removal still leaves the finding. Used by tests. */
+export function pairAttemptsReserved(decisiveCount: number, contributingCount: number, pairs: boolean): number {
+  if (!pairs || decisiveCount > 0 || contributingCount < 2) return 0;
+  const pool = contributingCount;
+  const combinations = (pool * (pool - 1)) / 2;
+  return Math.min(PAIR_BUDGET, combinations);
+}
+
 function unescapeCssIdentifier(text: string): string {
   return text.replace(/\\([0-9a-fA-F]{1,6}) ?|\\(.)/g, (_match, hex: string | undefined, char: string | undefined) => hex ? String.fromCodePoint(parseInt(hex, 16)) : char!);
 }
@@ -413,13 +421,8 @@ export async function blameTrialsForFinding(
     await closeInterventionSession(session);
   }
   if (pairs && decisive.length === 0 && !unknown) {
-    const pool = contributing.map((cause) => candidates.find((candidate) => candidate.key === keyForCause(candidates, cause))!).filter(Boolean);
-    for (let i = 0; i < pool.length && pairsAttempted < PAIR_BUDGET; i += 1) {
-      for (let j = i + 1; j < pool.length && pairsAttempted < PAIR_BUDGET; j += 1) {
-        pairsAttempted += 1;
-        // Pair trials are left for T0 pairing; count attempted when enabled and nothing decisive yet.
-      }
-    }
+    pairsAttempted = pairAttemptsReserved(0, contributing.length, true);
+    // Pair trial execution (two removals before re-measure) is not implemented yet; the budget is reserved.
   }
 
   return {

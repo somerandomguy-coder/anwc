@@ -637,7 +637,7 @@ type Trial = {
 
 - **Candidates.** Author declarations matched on the finding's node, ancestors up to the deciding box, flex or grid siblings, pointer blockers, and single-class utility rules mapped to the element's JSX line like explain.
 - **Verdicts.** `decisive` removes the finding; `contributing` and `protective` change its magnitude (clip px, overflow px, blocked samples, line budget); `no-effect` is counted only. Every decisive cause reports **collateral**: how many other elements moved more than 1 px and which other finding codes appeared or disappeared.
-- **Restore.** When restore does not return to the before capture, the trial is `restore-failed` and the rest of that finding's run is `unknown`. `--pairs` reserves a budget for pair trials when nothing single is decisive (not yet executed without T0 pairing).
+- **Restore.** When restore does not return to the before capture, the trial is `restore-failed` and the rest of that finding's run is `unknown`. `--pairs` reserves an n-choose-2 trial budget when no single removal is decisive (`pairsAttempted`); **pair trial execution** (two removals before one re-measure) is not implemented yet, so a redundant contributing cause such as `white-space` when `overflow` is already decisive never receives a pair trial.
 - **Not a repair.** Blame only removes existing lines; it never proves a real edit (only `check --baseline` does).
 
 ```ts

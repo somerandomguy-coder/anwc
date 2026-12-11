@@ -1,0 +1,21 @@
+/* corpus-49 */
+.shell {
+  max-width: 91px;
+  overflow: hidden;
+  padding: 16px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.cta {
+  white-space: nowrap;
+  min-width: 96px;
+  width: 112px;
+  padding: 8px 10px;
+  border: 0;
+  font: inherit;
+}
+
+.decoy {
+  color: #224466;
+}
