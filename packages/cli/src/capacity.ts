@@ -280,6 +280,13 @@ export function capacityTrialFromRun(
   };
 }
 
+/**
+ * After an edit was undone, the page did not measure the same as before it. Either the undo failed
+ * or the page changed on its own during the trial (found on a real app: a meeting reminder slid
+ * over the header ten seconds after load). Both make later numbers untrustworthy.
+ */
+const RESTORE_REASON = 'The page did not measure the same after a trial was undone: the undo failed, or the page changed on its own (a timer, a toast, live data).';
+
 async function runCapacityTrial(
   runner: TrialRunner,
   scope: Set<string>,
@@ -335,7 +342,7 @@ async function measureTextCapacity(
     return { status: 'unknown', width, reason: 'The capture was unsettled, or nodes around this slot were not captured (node budget).', trial: baseline.outcome.trial };
   }
   const alreadyOver = baseline.finding;
-  if (runBroken.value) return { status: 'unknown', width, reason: 'A trial could not restore the page.', trial: baseline.outcome.trial };
+  if (runBroken.value) return { status: 'unknown', width, reason: RESTORE_REASON, trial: baseline.outcome.trial };
 
   let high = Math.max(now + 1, 64);
   let coarse: Array<{ length: number; finding: boolean }> = [{ length: now, finding: baseline.finding }];
@@ -370,14 +377,14 @@ async function measureTextCapacity(
   while (low + 1 < hi) {
     const mid = Math.floor((low + hi) / 2);
     const sample = await probe(mid);
-    if (!sample.outcome.trial.restored) return { status: 'unknown', width, reason: 'A trial could not restore the page.', trial: sample.outcome.trial };
+    if (!sample.outcome.trial.restored) return { status: 'unknown', width, reason: RESTORE_REASON, trial: sample.outcome.trial };
     if (sample.finding) hi = mid;
     else low = mid;
   }
   const atN = await probe(low);
   const atN1 = await probe(low + 1);
   if (!atN.outcome.trial.restored || !atN1.outcome.trial.restored) {
-    return { status: 'unknown', width, reason: 'A trial could not restore the page.', trial: atN1.outcome.trial };
+    return { status: 'unknown', width, reason: RESTORE_REASON, trial: atN1.outcome.trial };
   }
   const code = firstScopedFinding(atN1.outcome.findings, slot.element.nodeId, nodes)?.code ?? firstScopedFinding(baseline.outcome.findings, slot.element.nodeId, nodes)?.code ?? 'FINDING';
   return { status: 'known', width, now, fits: low, findingCode: code, alreadyOver, trial: atN1.outcome.trial };
@@ -430,7 +437,7 @@ async function measureItemCapacity(
   for (const total of coarseTotals.filter((count) => count > now)) {
     const stepped = await probeExtra(total - now);
     if (runBroken.value) {
-      return { status: 'unknown', width, reason: 'A trial could not restore the page.', trial: stepped.sample.trial };
+      return { status: 'unknown', width, reason: RESTORE_REASON, trial: stepped.sample.trial };
     }
     coarse.push({ length: total, finding: stepped.finding });
     if (hasFindingAtLength(coarse)) {
@@ -442,7 +449,7 @@ async function measureItemCapacity(
   while (high <= now + 32) {
     const stepped = await probeExtra(high - now);
     if (runBroken.value) {
-      return { status: 'unknown', width, reason: 'A trial could not restore the page.', trial: stepped.sample.trial };
+      return { status: 'unknown', width, reason: RESTORE_REASON, trial: stepped.sample.trial };
     }
     if (stepped.finding) {
       const fits = Math.max(now, high - 1);
@@ -452,7 +459,7 @@ async function measureItemCapacity(
       }
       const confirm = await probeExtra(fits - now);
       if (runBroken.value) {
-        return { status: 'unknown', width, reason: 'A trial could not restore the page.', trial: confirm.sample.trial };
+        return { status: 'unknown', width, reason: RESTORE_REASON, trial: confirm.sample.trial };
       }
       return { status: 'known', width, now, fits, findingCode: code, alreadyOver, trial: confirm.sample.trial };
     }

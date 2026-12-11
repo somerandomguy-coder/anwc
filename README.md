@@ -52,7 +52,7 @@ Intent is declared with plain attributes in JSX: `data-anwc-expect="interactive"
 
 ## Tools that answer why, where and what if
 
-Commands that answer questions a test runner or a screenshot can't. Status per tool is in [STATUS](docs/STATUS.md); only `blame` has both an independent oracle and a hand-checked real-app run so far.
+Commands that answer questions a test runner or a screenshot can't. Status per tool is in [STATUS](docs/STATUS.md); `blame` and `capacity` have both an independent oracle and a hand-checked real-app run so far.
 
 | Command | Question | Answer, as text |
 | --- | --- | --- |

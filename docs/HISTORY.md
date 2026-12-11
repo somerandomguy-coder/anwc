@@ -6,6 +6,13 @@ Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at 
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
 
+## 2026-12-12 — Hand checks of `capacity` and `contract` on the Almond copy
+
+- **`capacity`:** it reported "Import audio/video" (`ui.tsx:18`, the header button) fits 93 characters at 390 px, then `TEXT_CLIPPED`. A script wrote the same repeated words into the app's own translation file and ran `inspect` at 390 px: lengths 18, 92 and 93 had no finding on the button, 94 had `TEXT_CLIPPED`. Length 95 was not checked (the script did not find the button by its label). File restored byte-identical.
+- **`contract`:** learned 50 relations at 320–1440 px. `contract check` on the unchanged build: 0 broken; after adding `text-red-600` to the greeting (colour only): 0 broken; after adding `min-w-[700px]` to the search input: 1 broken, "input `Home.tsx:64` inside label `Home.tsx:62`", 320–1440 px, up to 441 px out; nothing else. 5 relations unmatched in every run (list rows whose dates change). File restored byte-identical.
+- **Seen, not a tool bug:** at 390 px Almond slides a meeting reminder (`position: fixed; z-index: 50`, "Standup …") over the header about 10 s after load when a meeting is due. A full `capacity` run takes longer than that, so the trial that straddles the reminder fails its restore check and the run reports later slots unknown, as designed. The reason text said "A trial could not restore the page", which reads as ANWC's fault; it now says the page did not measure the same after the undo and names both causes. Earlier runs passed because no meeting was due.
+- **Commands (Windows 11, PowerShell, Node 24.23):** `npm run typecheck` → 0; `npx vitest run tests/unit/capacity.test.ts tests/unit/contract.test.ts` → 0 (2 files, 21 tests); `CI=1 npx playwright test tests/browser/capacity.spec.ts` → 0 (5 passed).
+
 ## 2026-12-11 — V5: round-2 tools on two real apps; 10 tool bugs fixed
 
 - **Apps (copies under `artifacts/real-apps/`, originals untouched):** the solar trading dashboard (Vite 6, React 18, Tailwind 3, 1,707 DOM nodes, every capture over the 1,500-node budget) and Almond desktop (`apps/desktop`: Vite 8, React 19, Tailwind 4, React Router, mock API outside Tauri, 155 nodes). Almond needs `--ready-selector 'ul.divide-y>li>a'`: without it 3 of 4 captures were "settled" at 79 nodes before the mock data arrived.
