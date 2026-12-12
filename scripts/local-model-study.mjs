@@ -38,9 +38,11 @@ const pairsDir = resolve(args.pairs ?? join(root, '..', 'anwc-lms', 'pairs'));
 const ledger = join(outDir, `results-${model.replace(/[^a-z0-9.]+/gi, '_')}.jsonl`);
 const revision = (await run('git', ['rev-parse', 'HEAD'], root)).stdout.trim();
 
+// prepare-pair regenerates lockfiles through npm and needs npm_execpath, which only `npm run` sets.
+const npmExecpath = process.env.npm_execpath ?? join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
 function run(file, argv, cwd, input) {
   return new Promise((done, fail) => {
-    const child = spawn(file, argv, { cwd, shell: process.platform === 'win32' && file === 'npm', windowsHide: true });
+    const child = spawn(file, argv, { cwd, windowsHide: true, env: { ...process.env, npm_execpath: npmExecpath } });
     let stdout = ''; let stderr = '';
     child.stdout.on('data', (chunk) => { stdout += chunk; });
     child.stderr.on('data', (chunk) => { stderr += chunk; });
