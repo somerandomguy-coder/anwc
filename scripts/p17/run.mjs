@@ -34,7 +34,7 @@ const spentOffset = Number(args['spent-offset'] ?? 0);
 const AGENTS = {
   deepseek: { kind: 'mini', model: 'deepseek/deepseek-flash', perRun: 0.6 },
   luna: { kind: 'mini', model: 'openai/gpt-6-luna', perRun: 0.6 },
-  local: { kind: 'mini', model: 'ollama_chat/gpt-oss:20b', apiBase: 'http://127.0.0.1:11434', perRun: 0 },
+  local: { kind: 'mini', model: 'ollama_chat/gpt-oss:20b', apiBase: 'http://127.0.0.1:11434', perRun: 0, toolCalls: true },
   grok: { kind: 'grok', model: 'grok-4.7', perRun: 1.6, maxTurns: 60 }
 };
 const agent = AGENTS[agentName];
@@ -108,6 +108,7 @@ async function runAgent(subject, prompt, runDir, port) {
   if (agent.kind === 'mini') {
     const commandArgs = [join(root, 'scripts', 'p17', 'agent_mini.py'), '--model', agent.model, '--cwd', subject, '--task-file', join(runDir, 'prompt.txt'), '--out', join(runDir, 'trajectory.json'), '--registry', join(root, 'scripts', 'p17', 'prices.json'), '--step-limit', '60', '--cost-limit', String(agent.perRun || 0), '--wall', String(WALL_SECONDS)];
     if (agent.apiBase) commandArgs.push('--api-base', agent.apiBase);
+    if (agent.toolCalls) commandArgs.push('--tool-calls');
     const result = spawnSync(PY, commandArgs, { encoding: 'utf8', env: childEnv, cwd: subject, timeout: (WALL_SECONDS + 300) * 1000, maxBuffer: 64 * 1024 * 1024 });
     writeFileSync(join(runDir, 'agent.log'), `${result.stdout ?? ''}\n${result.stderr ?? ''}`);
     const last = (result.stdout ?? '').trim().split('\n').reverse().find((line) => line.startsWith('{'));
@@ -189,6 +190,7 @@ function usedAnwc(runDir) {
       if (message.role !== 'assistant') continue;
       const match = String(message.content ?? '').match(/```mswea_bash_command\n([\s\S]*?)```/);
       if (match) commands.push(match[1]);
+      for (const call of message.tool_calls ?? []) commands.push(String(call.function?.arguments ?? ''));
     }
   } else if (existsSync(join(runDir, 'agent.log'))) {
     for (const line of readFileSync(join(runDir, 'agent.log'), 'utf8').split('\n')) {

@@ -19,6 +19,7 @@ import yaml
 from minisweagent.agents.default import DefaultAgent
 from minisweagent.environments import local as local_env
 from minisweagent.environments.local import LocalEnvironment
+from minisweagent.models.litellm_model import LitellmModel
 from minisweagent.models.litellm_textbased_model import LitellmTextbasedModel
 
 BASH = r"C:\Program Files\Git\bin\bash.exe"
@@ -55,10 +56,13 @@ def main():
     parser.add_argument("--api-base")
     parser.add_argument("--command-timeout", type=int, default=180)
     parser.add_argument("--num-ctx", type=int, default=32768)
+    parser.add_argument("--tool-calls", action="store_true", help="native tool calling (models such as gpt-oss on Ollama answer only in tool calls)")
     args = parser.parse_args()
 
     import minisweagent
-    config = yaml.safe_load((Path(minisweagent.__file__).parent / "config" / "default.yaml").read_text(encoding="utf-8"))
+    config_name = "mini.yaml" if args.tool_calls else "default.yaml"
+    config = yaml.safe_load((Path(minisweagent.__file__).parent / "config" / config_name).read_text(encoding="utf-8"))
+    config["agent"].pop("mode", None)
     agent_config = config["agent"]
     agent_config.update(step_limit=args.step_limit, cost_limit=args.cost_limit,
                         wall_time_limit_seconds=args.wall, output_path=Path(args.out))
@@ -76,7 +80,7 @@ def main():
     env_config = config.get("environment", {})
     env_config.update(cwd=args.cwd, timeout=args.command_timeout)
 
-    model = LitellmTextbasedModel(**model_config)
+    model = (LitellmModel if args.tool_calls else LitellmTextbasedModel)(**model_config)
     env = LocalEnvironment(**env_config)
     agent = DefaultAgent(model, env, **agent_config)
     task = Path(args.task_file).read_text(encoding="utf-8")
