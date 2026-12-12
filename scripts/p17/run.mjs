@@ -1,0 +1,199 @@
+// P17 agentic pilot: the same agent, model, prompt and limits, with and without ANWC.
+// For each fixture and repeat: prepare a fresh pair with the evaluator's kit, install each arm,
+// start the app for the agent, run the agent, stop the app, grade with the evaluator's own grader
+// (never ANWC), append one line to results.jsonl. Budgets are enforced from recorded costs.
+//
+//   node scripts/p17/run.mjs --agent deepseek --reps 3 [--fixtures a,b] [--budget 10] [--port-base 4410]
+//
+// Agents: deepseek, luna (OpenAI gpt-6-luna), local (Ollama gpt-oss:20b) via mini-swe-agent;
+// grok via the Grok CLI. Keys come from ~/.anwc-bench/keys.env and are never written anywhere.
+import { spawn, spawnSync } from 'node:child_process';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { NEUTRAL_BRIEFS } from '../../packages/benchmark/src/practice.ts';
+
+const root = resolve(import.meta.dirname, '..', '..');
+const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, arg, index, all) => (arg.startsWith('--') ? [...pairs, [arg.slice(2), all[index + 1] && !all[index + 1].startsWith('--') ? all[index + 1] : 'true']] : pairs), []));
+const agentName = args.agent;
+const reps = Number(args.reps ?? 3);
+const budget = Number(args.budget ?? 10);
+const portBase = Number(args['port-base'] ?? 4410);
+const fixtures = String(args.fixtures ?? NEUTRAL_BRIEFS.map((brief) => brief.fixtureId).join(',')).split(',');
+const runsRoot = resolve(args.out ?? join(homedir(), 'anwc-p17', 'runs'));
+const results = join(runsRoot, 'results.jsonl');
+const PY = join(process.env.APPDATA, 'uv', 'tools', 'mini-swe-agent', 'Scripts', 'python.exe');
+const GROK = join(homedir(), '.grok', 'bin', 'grok.exe');
+const WALL_SECONDS = Number(args.wall ?? 1500);
+
+const AGENTS = {
+  deepseek: { kind: 'mini', model: 'deepseek/deepseek-flash', perRun: 0.6 },
+  luna: { kind: 'mini', model: 'openai/gpt-6-luna', perRun: 0.6 },
+  local: { kind: 'mini', model: 'ollama_chat/gpt-oss:20b', apiBase: 'http://127.0.0.1:11434', perRun: 0 },
+  grok: { kind: 'grok', model: 'grok-4.7', perRun: 1.6, maxTurns: 60 }
+};
+const agent = AGENTS[agentName];
+if (!agent) throw new Error(`--agent must be one of ${Object.keys(AGENTS).join(', ')}`);
+
+const keys = Object.fromEntries(readFileSync(join(homedir(), '.anwc-bench', 'keys.env'), 'utf8').split(/\r?\n/).filter((line) => line.includes('=')).map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+const childEnv = { ...process.env, ...keys, MSWEA_SILENT_STARTUP: '1', MSWEA_COST_TRACKING: 'default' };
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+
+const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
+function sh(command, commandArgs, options = {}) {
+  const result = spawnSync(command, commandArgs, { encoding: 'utf8', shell: process.platform === 'win32', env: childEnv, maxBuffer: 64 * 1024 * 1024, ...options });
+  return { code: result.status, out: `${result.stdout ?? ''}${result.stderr ?? ''}` };
+}
+function killTree(pid) { if (pid) spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)], { stdio: 'ignore' }); }
+async function waitForPort(port, ms) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    try { const response = await fetch(`http://127.0.0.1:${port}/`); if (response.ok) return true; } catch {}
+    await new Promise((done) => setTimeout(done, 500));
+  }
+  return false;
+}
+function gpuTemperature() {
+  const result = spawnSync('nvidia-smi', ['--query-gpu=temperature.gpu', '--format=csv,noheader,nounits'], { encoding: 'utf8' });
+  return Number((result.stdout ?? '').trim().split('\n')[0]) || 0;
+}
+// The maintainer asked to watch the heat on local runs: never start a run at 80 C or above.
+async function coolDown() {
+  for (let temperature = gpuTemperature(); temperature >= 80; temperature = gpuTemperature()) {
+    log(`GPU at ${temperature} C; waiting to cool below 80 C`);
+    await new Promise((done) => setTimeout(done, 60_000));
+  }
+}
+function spent() {
+  if (!existsSync(results)) return 0;
+  return readFileSync(results, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((row) => row.agent === agentName).reduce((sum, row) => sum + (row.cost ?? 0), 0);
+}
+function grokCost(usage) {
+  // xAI list price for grok-4.7: $2 in, $0.50 cached in, $6 out per million. Counting all input as
+  // uncached and cached reads on top over-counts, which keeps the budget on the safe side.
+  return ((usage.input_tokens ?? 0) * 2 + (usage.cache_read_input_tokens ?? 0) * 0.5 + (usage.output_tokens ?? 0) * 6) / 1e6;
+}
+
+function promptFor(brief, receipt, arm, port, subject) {
+  return [
+    `You are fixing a web app in this folder: ${subject}`,
+    `The app is already running with hot reload at http://127.0.0.1:${port}/ . Do not start another dev server; saved edits reload it.`,
+    `Task: ${brief.taskText}`,
+    `Read TASK.md first for the constraints. Edit only files under ${receipt.editablePaths.join(', ')}. Work only inside this folder.`,
+    ...(arm === 'assisted' ? ['ANWC.md describes a tool in this folder that measures the running page.'] : []),
+    'When the repair is done, finish.'
+  ].join('\n');
+}
+
+async function runAgent(subject, prompt, runDir, port) {
+  writeFileSync(join(runDir, 'prompt.txt'), prompt);
+  const started = Date.now();
+  if (agent.kind === 'mini') {
+    const commandArgs = [join(root, 'scripts', 'p17', 'agent_mini.py'), '--model', agent.model, '--cwd', subject, '--task-file', join(runDir, 'prompt.txt'), '--out', join(runDir, 'trajectory.json'), '--registry', join(root, 'scripts', 'p17', 'prices.json'), '--step-limit', '60', '--cost-limit', String(agent.perRun || 0), '--wall', String(WALL_SECONDS)];
+    if (agent.apiBase) commandArgs.push('--api-base', agent.apiBase);
+    const result = spawnSync(PY, commandArgs, { encoding: 'utf8', env: childEnv, cwd: subject, timeout: (WALL_SECONDS + 300) * 1000, maxBuffer: 64 * 1024 * 1024 });
+    writeFileSync(join(runDir, 'agent.log'), `${result.stdout ?? ''}\n${result.stderr ?? ''}`);
+    const last = (result.stdout ?? '').trim().split('\n').reverse().find((line) => line.startsWith('{'));
+    const parsed = last ? JSON.parse(last) : { exit_status: `no result (exit ${result.status}, ${result.error?.message ?? ''})`, cost: agent.perRun, calls: null, tokens: null };
+    return { exitStatus: parsed.exit_status, cost: parsed.cost ?? 0, calls: parsed.calls, tokens: parsed.tokens, seconds: Math.round((Date.now() - started) / 1000) };
+  }
+  const result = spawnSync(GROK, ['-p', prompt, '--cwd', subject, '--always-approve', '--output-format', 'json', '--no-memory', '--disable-web-search', '--no-subagents', '--max-turns', String(agent.maxTurns)], { encoding: 'utf8', env: childEnv, cwd: subject, timeout: WALL_SECONDS * 1000, maxBuffer: 64 * 1024 * 1024 });
+  writeFileSync(join(runDir, 'agent.log'), `${result.stdout ?? ''}\n${result.stderr ?? ''}`);
+  let parsed = null;
+  try { parsed = JSON.parse(result.stdout); } catch {}
+  const usage = parsed?.usage ?? {};
+  return { exitStatus: parsed ? `${parsed.subtype}${result.error ? ' (timeout)' : ''}` : `no result (exit ${result.status}, ${result.error?.message ?? ''})`, cost: parsed ? grokCost(usage) : agent.perRun, calls: parsed?.num_turns ?? null, tokens: parsed ? { prompt: usage.input_tokens, completion: usage.output_tokens, cached: usage.cache_read_input_tokens } : null, seconds: Math.round((Date.now() - started) / 1000) };
+}
+
+async function runArm({ pairDir, receipt, brief, arm, port, runId, order }) {
+  const subject = join(pairDir, arm);
+  const runDir = join(runsRoot, agentName, runId);
+  mkdirSync(runDir, { recursive: true });
+  log(runId, 'install');
+  const install = sh(npm, ['ci', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: subject });
+  if (install.code !== 0) throw new Error(`npm ci failed in ${subject}: ${install.out.slice(-800)}`);
+  // Start the app the way the grader does: the assisted arm loads ANWC's TypeScript packages through tsx.
+  const serverEnv = { ...childEnv };
+  if (arm === 'assisted') serverEnv.NODE_OPTIONS = `${serverEnv.NODE_OPTIONS ?? ''} --import tsx`.trim(); else delete serverEnv.NODE_OPTIONS;
+  const server = spawn(process.execPath, [join(subject, 'node_modules', 'vite', 'bin', 'vite.js'), '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: join(subject, 'examples', receipt.appId), env: serverEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+  server.stdout.on('data', (chunk) => appendFileSync(join(runDir, 'dev-server.log'), chunk));
+  server.stderr.on('data', (chunk) => appendFileSync(join(runDir, 'dev-server.log'), chunk));
+  if (!(await waitForPort(port, 60_000))) { killTree(server.pid); throw new Error(`dev server did not start on ${port}`); }
+  log(runId, `agent ${agentName} (${arm})`);
+  let outcome;
+  try { outcome = await runAgent(subject, promptFor(brief, receipt, arm, port, subject), runDir, port); }
+  finally { killTree(server.pid); }
+  await new Promise((done) => setTimeout(done, 2000));
+  // `npm run typecheck` (tsc --build) writes dist/ output, which the grader rejects as possible
+  // prebuilt content. It is never the repair, so it is removed and the removal is recorded.
+  const distRemoved = removeDist(subject);
+  const condition = arm === 'ordinary' ? 'ordinary' : 'anwc-assisted';
+  const gradePath = join(runDir, 'grade.json');
+  log(runId, 'grade');
+  const graded = sh(npm, ['run', '-s', 'bench', '--', 'grade', '--receipt', join(pairDir, 'receipt.json'), '--subject', subject, '--condition', condition, '--port', String(port), '--output', gradePath, '--run', runId, '--evaluator-root', root], { cwd: root });
+  let grade = null;
+  try { grade = JSON.parse(readFileSync(gradePath, 'utf8')); } catch {}
+  const diff = sh('git', ['-c', 'core.autocrlf=false', 'diff', '--no-index', '--stat', join(pairDir, '..', '..', 'pristine', receipt.fixtureId, arm, 'examples', receipt.appId, 'src'), join(subject, 'examples', receipt.appId, 'src')]);
+  const row = {
+    agent: agentName, model: agent.model, runId, fixtureId: receipt.fixtureId, arm, order, port,
+    gradeStatus: grade?.status ?? `grade error (exit ${graded.code})`, repairVerified: grade?.repairVerified ?? false,
+    failingChecks: grade?.checks?.filter((check) => check.required && check.status !== 'pass').map((check) => check.id) ?? null,
+    ...outcome, distRemoved, usedAnwc: arm === 'assisted' ? usedAnwc(runDir) : null, diffStat: diff.out.trim().split('\n').slice(-1)[0] ?? '',
+    sourceRevision: receipt.source?.revision ?? null, finishedAt: new Date().toISOString()
+  };
+  appendFileSync(results, `${JSON.stringify(row)}\n`);
+  log(runId, `${row.gradeStatus} verified=${row.repairVerified} cost=$${row.cost.toFixed(4)} ${row.seconds}s ${row.exitStatus}`);
+  rmSync(join(subject, 'node_modules'), { recursive: true, force: true });
+  return row;
+}
+
+function removeDist(directory) {
+  const removed = [];
+  const walk = (folder) => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name === 'node_modules') continue;
+      const path = join(folder, entry.name);
+      if (entry.name === 'dist') { rmSync(path, { recursive: true, force: true }); removed.push(path); } else walk(path);
+    }
+  };
+  walk(directory);
+  return removed.length;
+}
+
+function usedAnwc(runDir) {
+  const text = ['trajectory.json', 'agent.log'].map((name) => (existsSync(join(runDir, name)) ? readFileSync(join(runDir, name), 'utf8') : '')).join('\n');
+  return (text.match(/npm run anwc|anwc (inspect|explain|blame|sweep|try|align|capacity)/g) ?? []).length;
+}
+
+mkdirSync(runsRoot, { recursive: true });
+const revision = sh('git', ['rev-parse', 'HEAD'], { cwd: root }).out.trim();
+log(`agent=${agentName} model=${agent.model} reps=${reps} fixtures=${fixtures.join(',')} budget=$${budget} spent=$${spent().toFixed(4)} revision=${revision}`);
+let index = 0;
+for (let rep = 0; rep < reps; rep += 1) {
+  for (const fixtureId of fixtures) {
+    const brief = NEUTRAL_BRIEFS.find((entry) => entry.fixtureId === fixtureId);
+    if (!brief) throw new Error(`unknown fixture ${fixtureId}`);
+    const pairDir = join(runsRoot, agentName, `pairs`, `${fixtureId}-r${rep}`);
+    // Counterbalance: alternate which arm goes first across fixtures and repeats.
+    const arms = (rep + fixtures.indexOf(fixtureId)) % 2 === 0 ? ['ordinary', 'assisted'] : ['assisted', 'ordinary'];
+    for (const [position, arm] of arms.entries()) {
+      const runId = `${fixtureId}-r${rep}-${arm}`;
+      if (existsSync(results) && readFileSync(results, 'utf8').includes(`"agent":"${agentName}","model":"${agent.model}","runId":"${runId}"`)) { log(runId, 'already recorded, skipped'); continue; }
+      if (agentName === 'local') await coolDown();
+      if (spent() + agent.perRun > budget) { log(`budget: spent $${spent().toFixed(4)} of $${budget}; stopping before ${runId}`); process.exit(0); }
+      if (!existsSync(join(pairDir, 'receipt.json'))) {
+        rmSync(pairDir, { recursive: true, force: true });
+        mkdirSync(join(pairDir, '..'), { recursive: true });
+        const ports = [portBase + (index % 10) * 2, portBase + (index % 10) * 2 + 1];
+        const prepared = sh(npm, ['run', '-s', 'bench', '--', 'prepare-pair', '.', '--fixture', fixtureId, '--out', pairDir, '--source-revision', revision, '--detector-revision', revision, '--ordinary-port', String(ports[0]), '--assisted-port', String(ports[1]), '--practice'], { cwd: root });
+        if (prepared.code !== 0) throw new Error(`prepare-pair failed: ${prepared.out.slice(-800)}`);
+        const pristine = join(runsRoot, agentName, 'pristine', fixtureId);
+        if (!existsSync(pristine)) for (const side of ['ordinary', 'assisted']) cpSync(join(pairDir, side, 'examples'), join(pristine, side, 'examples'), { recursive: true });
+      }
+      const receipt = JSON.parse(readFileSync(join(pairDir, 'receipt.json'), 'utf8'));
+      await runArm({ pairDir, receipt, brief, arm, port: receipt.ports[arm], runId, order: position });
+      index += 1;
+    }
+  }
+}
+log(`done. spent $${spent().toFixed(4)} of $${budget}`);

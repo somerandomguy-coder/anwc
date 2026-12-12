@@ -1,0 +1,8 @@
+{
+  "gpt-6-luna": { "input_cost_per_token": 1.0e-7, "output_cost_per_token": 5.0e-7, "cache_read_input_token_cost": 1.0e-8, "litellm_provider": "openai", "mode": "chat", "max_input_tokens": 1000000, "max_output_tokens": 128000 },
+  "openai/gpt-6-luna": { "input_cost_per_token": 1.0e-7, "output_cost_per_token": 5.0e-7, "cache_read_input_token_cost": 1.0e-8, "litellm_provider": "openai", "mode": "chat", "max_input_tokens": 1000000, "max_output_tokens": 128000 },
+  "deepseek-flash": { "input_cost_per_token": 4.4e-7, "output_cost_per_token": 1.32e-6, "cache_read_input_token_cost": 3.0e-9, "litellm_provider": "deepseek", "mode": "chat", "max_input_tokens": 1000000, "max_output_tokens": 393216 },
+  "deepseek/deepseek-flash": { "input_cost_per_token": 4.4e-7, "output_cost_per_token": 1.32e-6, "cache_read_input_token_cost": 3.0e-9, "litellm_provider": "deepseek", "mode": "chat", "max_input_tokens": 1000000, "max_output_tokens": 393216 },
+  "gpt-oss:20b": { "input_cost_per_token": 0, "output_cost_per_token": 0, "litellm_provider": "ollama_chat", "mode": "chat", "max_input_tokens": 131072, "max_output_tokens": 32768 },
+  "ollama_chat/gpt-oss:20b": { "input_cost_per_token": 0, "output_cost_per_token": 0, "litellm_provider": "ollama_chat", "mode": "chat", "max_input_tokens": 131072, "max_output_tokens": 32768 }
+}

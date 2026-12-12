@@ -327,7 +327,8 @@ export async function packageSubjectWorkspace(options: SubjectPackageOptions): P
 
             const target = join(stagingDir, rel);
             await mkdir(dirname(target), { recursive: true });
-            await copyFile(fullPath, target);
+            if (filename === 'package.json' && parts.length === 3) await writeFile(target, sourceEntryManifest(await readFile(fullPath, 'utf8')));
+            else await copyFile(fullPath, target);
           }
         }
       }
@@ -448,4 +449,22 @@ export async function packageSubjectWorkspace(options: SubjectPackageOptions): P
     await rm(stagingDir, { recursive: true, force: true });
     throw error;
   }
+}
+
+/**
+ * The packages' manifests point at compiled `dist/` output, which a subject never contains (dist is
+ * excluded and the grader rejects it). Point them at the TypeScript sources instead; the assisted
+ * arm runs Vite and the CLI through tsx. Without this every assisted subject failed to start
+ * (`Failed to resolve entry for package "@anwc/vite-plugin"`), found by the P17 pilot on 2026-12-13.
+ */
+export function sourceEntryManifest(text: string): string {
+  const toSource = (value: unknown): unknown => {
+    if (typeof value === 'string') return value.replace(/^\.\/dist\/(.+?)(\.d\.ts|\.js)$/, './src/$1.ts');
+    if (Array.isArray(value)) return value.map(toSource);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, toSource(entry)]));
+    return value;
+  };
+  const manifest = JSON.parse(text) as Record<string, unknown>;
+  for (const field of ['main', 'types', 'exports'] as const) if (field in manifest) manifest[field] = toSource(manifest[field]);
+  return `${JSON.stringify(manifest, null, 2)}\n`;
 }
