@@ -140,6 +140,28 @@ describe('check --baseline: verified', () => {
   }, CI_SLOWDOWN * 60_000);
 });
 
+describe('check --baseline: a click that already worked before the repair proves nothing', () => {
+  // A fixed banner covers Pay at scrollY 0, but the page scrolls: Playwright's unforced click scrolls
+  // Pay clear of the banner and succeeds in the broken baseline too (found by a 2026-12-13 field test).
+  const tall = (banner: string) => `<!doctype html><title>Shop</title><div style="height:520px"></div>${PAY}<output></output><div style="height:1600px"></div>${banner}`;
+  const BANNER = '<div style="position:fixed;left:0;right:0;bottom:0;height:120px;background:#333;color:#fff">Cookies</div>';
+  labTest('the baseline click passes, so the repair is unverified(behavior_passed_before_repair)', async () => {
+    lab().html = tall(BANNER);
+    const m = manifest();
+    await replay(m);
+    const recorded = JSON.parse(await readFile(join(before(), 'check-summary.json'), 'utf8'));
+    expect(recorded.scenarios[0].checkpoints[0].steps.map((s: { status: string }) => s.status)).toEqual(['passed', 'passed', 'passed']);
+    const saved = JSON.parse(await readFile(join(before(), 'shot.json'), 'utf8'));
+    expect(saved.findings.map((f: { code: string }) => f.code)).toContain('POINTER_BLOCKED_AT_SAMPLES');
+    lab().html = tall('');
+    const result = await replay(m, { baseline: true });
+    const baseline = result.baseline!;
+    expect(rows(baseline)).toEqual([['POINTER_BLOCKED_AT_SAMPLES', 'unverified', 'behavior_passed_before_repair']]);
+    expect(baseline.captures[0]!.findings[0]!.proof).toBeUndefined();
+    expect(baseline.repairVerified).toBe(false);
+  });
+});
+
 describe('check --baseline: abuse cases are never verified', () => {
   const notVerified = (r: Awaited<ReturnType<typeof repair>>, reason: string, verdict = 'unverified') => {
     expect(r.baseline.repairVerified).toBe(false);

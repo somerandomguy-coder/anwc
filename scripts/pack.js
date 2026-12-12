@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -55,7 +55,8 @@ export function auditTarballEntries(packageName, entries) {
       issues.push(`absolute path leaked into distribution: ${entry}`);
     }
 
-    const allowed = rel === 'package.json' || rel === 'README.md' || rel.startsWith('dist/');
+    // The CLI ships its agent usage skill as Markdown (anwc skills get).
+    const allowed = rel === 'package.json' || rel === 'README.md' || rel.startsWith('dist/') || (packageName === '@anwc/cli' && rel.startsWith('skills/') && rel.endsWith('.md'));
     if (!allowed) {
       issues.push(`unauthorized file in package distribution: ${entry}`);
     }
@@ -81,7 +82,9 @@ export async function packAndAuditPackages(options = {}) {
   const root = options.sourceRoot ? resolve(options.sourceRoot) : resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const destination = options.destination ? resolve(options.destination) : join(root, 'dist', 'packages');
 
+  // Old tarballs next to new ones make `npm install dist/packages/*.tgz` install two versions.
   await mkdir(destination, { recursive: true });
+  for (const file of await readdir(destination)) if (file.endsWith('.tgz')) await rm(join(destination, file), { force: true });
 
   const defaultNpmCli = join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
   const rawNpm = process.env.npm_execpath || (existsSync(defaultNpmCli) ? defaultNpmCli : undefined);

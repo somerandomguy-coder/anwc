@@ -426,6 +426,7 @@ Before P01, `--format json` stdout was the bare payload and errors were `{ schem
 | `behavior_target_mismatch` | unverified | The step acted on another element than the captured target | no | with `--baseline` |
 | `behavior_unchanged` | unverified | The assertion held before the step | no | with `--baseline` |
 | `behavior_step_failed` | unverified | The step, or a later part of the checkpoint, failed | no | with `--baseline` |
+| `behavior_passed_before_repair` | unverified | The same click already turned the same assertion from failing to passing in the baseline run, while the defect was measured (Playwright's unforced click scrolls a covered control clear on a scrolling page), so it cannot tell the repair apart. Added 2026-12-13 | no | with `--baseline` |
 | `finding_persists` | contradicted | Still measured on the target, including a pointer blocker that became partial or a finding silenced only afterwards | yes | no |
 | `finding_present` | contradicted | Measured in this state | no | yes |
 | `new_finding` | contradicted | Appears only in the after capture of a comparable, complete, settled pair | yes | no |
@@ -713,3 +714,13 @@ type ContractCheckResult = {
   limitations: string[]; timingsMs: { total: number; perCaptureMean: number };
 };
 ```
+
+## 20. Agent surfaces: `anwc skills` and `anwc mcp` (P06, P07)
+
+Added 2026-12-13. Both are additive: `skills` and `mcp` join `ENVELOPE_COMMANDS` in `packages/protocol/src/envelope.ts`; the envelope version stays 0.1.
+
+**`anwc skills get [anwc|verify|findings|tools]`, `anwc skills list`.** Prints the usage skill bundled in the CLI package (`packages/cli/skills/anwc/SKILL.md` and `references/*.md`, shipped through `files`), so the text matches the installed version. `--format json` gives `{ schemaVersion: '0.1', kind: 'skill', topic, file, text, topics, version }` in the envelope. Source: `packages/cli/src/skills.ts`.
+
+**`anwc mcp`.** A Model Context Protocol server on stdio (newline-delimited JSON-RPC 2.0; protocol versions 2025-06-18, 2025-03-26, 2024-11-05). Methods: `initialize` (with a short `instructions` string that points to `anwc_skills_get`), `ping`, `tools/list`, `tools/call`; anything else is `-32601`. Tools: `anwc_skills_get`, `anwc_inspect`, `anwc_check`, `anwc_diff`, `anwc_report`, `anwc_explain`, `anwc_blame`, `anwc_sweep`, `anwc_try`, `anwc_capacity`, `anwc_align`, `anwc_doctor`. Each call runs this CLI in a child process with `--format json` (`check` always prints JSON, `doctor` gets `--json`), and the tool result's text is exactly that Envelope 0.1. `isError` is true only when the envelope is `ok:false` or nothing was printed; a failed gate with `ok:true` (for example `check` without `repairVerified`) is data, with the exit code in `_meta.exitCode`. Input schemas are built from `MCP_TOOLS` (`packages/cli/src/mcp.ts`); unknown properties, wrong types and values outside an enum are refused before anything runs. The drift test (`tests/unit/skills-mcp.test.ts`) checks every tool flag against the usage text of its own command.
+
+**`anwc --help`, `anwc COMMAND --help`, `anwc --version`.** `--help` lists the commands (exit 0; bare `anwc` prints the same to stderr, exit 2); `COMMAND --help` prints that command's usage line and options, exit 0; `--version` prints the CLI package version.

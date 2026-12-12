@@ -40,6 +40,8 @@ import { alignExitCode, alignUrl, formatAlignText, parseAlignArguments } from '.
 import { blameExitCode, blameUrl, formatBlameText, parseBlameArguments } from './blame.js';
 import { capacityExitCode, capacityUrl, formatCapacityText, parseCapacityArguments } from './capacity.js';
 import { formatTryText, parseTryArguments, tryExitCode, tryUrl } from './try.js';
+import { formatSkillList, parseSkillsArguments, readSkill } from './skills.js';
+import { serveMcp } from './mcp.js';
 import { contractCheckUrl, contractExitCode, contractLearnUrl, formatContractCheckText, formatContractLearnText, parseContractCheckArguments, parseContractLearnArguments } from './contract.js';
 
 export type CliIo = { stdout(message: string): void; stderr(message: string): void };
@@ -499,6 +501,50 @@ async function writeOutput(path: string, content: string): Promise<void> {
   await writeFile(path, content, 'utf8');
 }
 
+
+/** The installed package version, read from the CLI's own package.json (src/ and dist/ sit one level below it). */
+export async function cliVersion(): Promise<string> {
+  try { return (JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version; } catch { return 'unknown'; }
+}
+
+const COMMAND_SUMMARY: ReadonlyArray<[string, string]> = [
+  ['inspect URL...', 'measure pages at one or more viewports: findings with JSX source lines'],
+  ['report CAPTURE', 'offline HTML/Markdown report, or query one finding or node'],
+  ['check MANIFEST', 'replay declared states; with --baseline DIR, grade a repair'],
+  ['diff BEFORE AFTER', 'compare two saved captures finding by finding'],
+  ['explain URL', 'why a covered control is under its blocker'],
+  ['blame URL', 'which CSS declaration or class causes a finding'],
+  ['sweep URL', 'exact widths, scroll positions or text scales where findings start and stop'],
+  ['try URL --edit E', 'predict an edit across widths before making it'],
+  ['capacity URL', 'how much text or how many items each slot holds'],
+  ['contract learn|check', 'learn layout relations on a healthy build; check a later build'],
+  ['align URL', 'near-miss edges, gaps and centring'],
+  ['doctor', 'check Node, Chromium and project setup'],
+  ['studio', 'local UI: live page beside the measured overlay'],
+  ['skills get [TOPIC]', 'how to use ANWC, for coding agents (start here)'],
+  ['mcp', 'serve every command as an MCP tool over stdio']
+];
+
+function helpText(version: string): string {
+  const width = Math.max(...COMMAND_SUMMARY.map(([name]) => name.length));
+  return [`anwc ${version}: verify React/Vite UI layout and repairs in Chromium`, '', 'Usage: anwc COMMAND [options]', '',
+    ...COMMAND_SUMMARY.map(([name, text]) => `  ${name.padEnd(width)}  ${text}`), '',
+    "Run 'anwc COMMAND --help' for a command's options. Add --format json for one Envelope 0.1 on stdout.", 'Agents: run \'anwc skills get\' first.'].join('\n');
+}
+
+/** `anwc COMMAND --help`: the command's own usage, taken from what it prints when called without arguments. */
+async function commandHelp(command: string): Promise<string> {
+  const lines: string[] = [];
+  await run([command], { stdout: (m) => lines.push(m), stderr: (m) => lines.push(m) });
+  const text = lines.join('');
+  try {
+    const envelope = JSON.parse(text) as { error?: { message?: string; recovery?: { hint?: string } } };
+    return [envelope.error?.message, envelope.error?.recovery?.hint].filter(Boolean).join('\n');
+  } catch {
+    return text.replace(/^ANWC INVALID_USAGE: /, '').replace(/^\s*Recovery: /m, '').trim();
+  }
+}
+
 /**
  * Runs one CLI command. In JSON mode stdout carries exactly one Envelope 0.1. Files written with
  * --output keep the bare payload (Snapshot, Report, DiffReport, ...) so saved artifacts stay
@@ -511,6 +557,37 @@ export async function run(arguments_: string[], io: CliIo = { stdout: (message) 
   const json = wantsJsonOutput(command, arguments_);
   const printEnvelope = (envelope: Envelope, indent?: number) => io.stdout(`${JSON.stringify(envelope, null, indent)}\n`);
   try {
+    const first = arguments_[0];
+    if (first === undefined || first === '--help' || first === '-h' || first === 'help') {
+      const text = `${helpText(await cliVersion())}\n`;
+      if (first === undefined) { io.stderr(text); return 2; }
+      io.stdout(text);
+      return 0;
+    }
+    if (first === '--version' || first === '-v') { io.stdout(`${await cliVersion()}\n`); return 0; }
+    if (arguments_.length === 2 && (arguments_[1] === '--help' || arguments_[1] === '-h') && command !== 'unknown' && command !== 'skills' && command !== 'mcp' && command !== 'doctor' && command !== 'studio') {
+      io.stdout(`${await commandHelp(first)}\n`);
+      return 0;
+    }
+
+    if (command === 'skills') {
+      const skillOptions = parseSkillsArguments(arguments_);
+      if (skillOptions.action === 'list') {
+        if (skillOptions.format === 'json') printEnvelope(successEnvelope('skills', { schemaVersion: '0.1', kind: 'skill-list', topics: ['anwc', 'verify', 'findings', 'tools'] }), 2);
+        else io.stdout(`${formatSkillList()}\n`);
+        return 0;
+      }
+      const skill = await readSkill(skillOptions.topic);
+      if (skillOptions.format === 'json') printEnvelope(successEnvelope('skills', { ...skill, version: await cliVersion() }), 2);
+      else io.stdout(skill.text.endsWith('\n') ? skill.text : `${skill.text}\n`);
+      return 0;
+    }
+
+    if (command === 'mcp') {
+      if (arguments_.length > 1) throw new CliError('INVALID_USAGE', 'Usage: anwc mcp', 'USAGE', { hint: "Run 'anwc mcp' from an MCP client configuration; it speaks JSON-RPC on stdin and stdout." });
+      return await serveMcp(await cliVersion());
+    }
+
     if (command === 'doctor') {
       const result = await runDoctor();
       if (json) printEnvelope(successEnvelope('doctor', result), 2);
@@ -840,3 +917,5 @@ export * from './sweep.js';
 export * from './align.js';
 export * from './blame.js';
 export * from './contract.js';
+export * from './skills.js';
+export * from './mcp.js';

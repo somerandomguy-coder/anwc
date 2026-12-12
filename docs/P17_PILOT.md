@@ -15,7 +15,7 @@
   - Ordinary: no tool.
   - Assisted: the same app plus `ANWC.md`, which tells the agent how to run `npm run anwc -- inspect`.
 - **Protocol 2** (both arms) states two evaluator rules the agents couldn't otherwise know: `data-anwc-*` attributes are frozen, and no scratch files go in the subject. Under protocol 1 those two rules caused most failures in both arms.
-- **Isolation 2:** removes the machine's global `anwc` command from the agents' PATH and gives Grok its own `GROK_HOME` that ignores the global ANWC skill. Without it, Grok's ordinary arm ran `anwc doctor` (BUG_LEDGER N26).
+- **Isolation 2:** removes the machine's global `anwc` command from the agents' PATH and gives Grok its own `GROK_HOME` that ignores the global ANWC skill. Without it, Grok's ordinary arm ran `anwc doctor` (BUG_LEDGER N27).
 - **Results:** in `~/anwc-p17/runs*` on the maintainer's machine, not in the repo, because they contain full agent transcripts.
 
 ## Results (protocol 2)
@@ -56,8 +56,8 @@ Passed = graded `passed` by the evaluator. Costs are per arm, summed over that a
 
 ## Bugs found by the pilot
 
-- **N25:** assisted subjects could never start their dev server (kit bug since `365c3ea`).
-- **N26:** the ordinary arm could reach the machine's global ANWC.
+- **N26:** assisted subjects could never start their dev server (kit bug since `365c3ea`).
+- **N27:** the ordinary arm could reach the machine's global ANWC.
 
 Both are fixed on this branch.
 
