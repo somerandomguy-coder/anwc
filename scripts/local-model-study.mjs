@@ -36,7 +36,6 @@ mkdirSync(outDir, { recursive: true });
 // Pairs are prepared once from a clean checkout (the evaluator requires one) and shared by every model.
 const pairsDir = resolve(args.pairs ?? join(root, '..', 'anwc-lms', 'pairs'));
 const ledger = join(outDir, `results-${model.replace(/[^a-z0-9.]+/gi, '_')}.jsonl`);
-const revision = (await run('git', ['rev-parse', 'HEAD'], root)).stdout.trim();
 
 // prepare-pair regenerates lockfiles through npm and needs npm_execpath, which only `npm run` sets.
 const npmExecpath = process.env.npm_execpath ?? join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
@@ -133,6 +132,7 @@ function applyEdits(appDir, files, edits) {
   return { applied, rejected };
 }
 
+const revision = (await run('git', ['rev-parse', 'HEAD'], root)).stdout.trim();
 const browser = await chromium.launch();
 try {
   for (const fixtureId of fixtureIds) {
