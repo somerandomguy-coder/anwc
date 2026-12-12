@@ -11,7 +11,7 @@
 // next round shows that arm's evidence for the edited page. The final edit is graded.
 // Workspaces live outside the repository (the evaluator refuses overlapping folders).
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, appendFileSync } from 'node:fs';
+import { rmdirSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, appendFileSync } from 'node:fs';
 import { createServer as createNetServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -117,6 +117,15 @@ async function ask(messages, seed) {
   return { parsed, raw: body.message.content, ms: Date.now() - started, promptTokens: body.prompt_eval_count ?? null, outputTokens: body.eval_count ?? null };
 }
 
+/** Exact match first; otherwise a match that ignores differences in whitespace. Must be unique either way. */
+function locate(text, find) {
+  const first = text.indexOf(find);
+  if (first >= 0) return text.indexOf(find, first + 1) >= 0 ? null : { start: first, end: first + find.length };
+  const tokens = find.trim().split(/\s+/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (tokens.length === 0 || tokens[0] === '') return null;
+  const matches = [...text.matchAll(new RegExp(tokens.join('\\s*'), 'g'))];
+  return matches.length === 1 ? { start: matches[0].index, end: matches[0].index + matches[0][0].length } : null;
+}
 function applyEdits(appDir, files, edits) {
   let applied = 0; let rejected = 0;
   for (const edit of Array.isArray(edits) ? edits : []) {
@@ -124,9 +133,9 @@ function applyEdits(appDir, files, edits) {
     if (!files.includes(file) || typeof edit.find !== 'string' || typeof edit.replace !== 'string' || edit.find.length === 0) { rejected += 1; continue; }
     const path = join(appDir, file);
     const text = readFileSync(path, 'utf8');
-    const first = text.indexOf(edit.find);
-    if (first < 0 || text.indexOf(edit.find, first + 1) >= 0) { rejected += 1; continue; }
-    writeFileSync(path, text.slice(0, first) + edit.replace + text.slice(first + edit.find.length));
+    const span = locate(text, edit.find);
+    if (!span) { rejected += 1; continue; }
+    writeFileSync(path, text.slice(0, span.start) + edit.replace + text.slice(span.end));
     applied += 1;
   }
   return { applied, rejected };
@@ -143,6 +152,7 @@ try {
       const prepared = await bench('prepare-pair', '.', '--fixture', fixtureId, '--out', pair, '--source-revision', revision, '--detector-revision', revision, '--ordinary-port', String(await freePort()), '--assisted-port', String(await freePort()));
       if (prepared.code !== 0) { console.error(`prepare ${fixtureId} failed: ${prepared.stderr}`); continue; }
     }
+    if (args['prepare-only']) { console.log(`prepared ${fixtureId}`); continue; }
     const subject = join(pair, 'ordinary');
     const task = readFileSync(join(subject, 'TASK.md'), 'utf8').replace(/\nhttp:\/\/127\.0\.0\.1:PORT\//, '');
     for (const arm of arms) for (const seed of seeds) {
@@ -168,6 +178,8 @@ try {
         turns.push({ round, evidenceChars: evidence.length, ms: reply.ms, promptTokens: reply.promptTokens, outputTokens: reply.outputTokens, diagnosis: history.at(-1).diagnosis, edits: edits.length, ...result });
         if (edits.length === 0) break;
       }
+      // The grader refuses symbolic links (the node_modules junction), and installs its own copy anyway.
+      if (existsSync(join(work, 'node_modules'))) rmdirSync(join(work, 'node_modules'));
       const gradeFile = join(outDir, 'grades', model.replace(/[^a-z0-9.]+/gi, '_'), `${runId}.json`);
       rmSync(gradeFile, { force: true });
       mkdirSync(dirname(gradeFile), { recursive: true });
