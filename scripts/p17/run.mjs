@@ -25,6 +25,11 @@ const results = join(runsRoot, 'results.jsonl');
 const PY = join(process.env.APPDATA, 'uv', 'tools', 'mini-swe-agent', 'Scripts', 'python.exe');
 const GROK = join(homedir(), '.grok', 'bin', 'grok.exe');
 const WALL_SECONDS = Number(args.wall ?? 1500);
+// Protocol 1: the first batch (2026-12-13). Protocol 2 adds one symmetric line to the prompt that
+// states two evaluator rules the agents could not know (data-anwc-* attributes are frozen; no
+// scratch files in the subject); in protocol 1 they caused most failures in both arms.
+const PROTOCOL = Number(args.protocol ?? 2);
+const spentOffset = Number(args['spent-offset'] ?? 0);
 
 const AGENTS = {
   deepseek: { kind: 'mini', model: 'deepseek/deepseek-flash', perRun: 0.6 },
@@ -65,13 +70,16 @@ async function coolDown() {
   }
 }
 function spent() {
-  if (!existsSync(results)) return 0;
-  return readFileSync(results, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((row) => row.agent === agentName).reduce((sum, row) => sum + (row.cost ?? 0), 0);
+  if (!existsSync(results)) return spentOffset;
+  return spentOffset + readFileSync(results, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((row) => row.agent === agentName).reduce((sum, row) => sum + (row.cost ?? 0), 0);
 }
 function grokCost(usage) {
   // xAI list price for grok-4.7: $2 in, $0.50 cached in, $6 out per million. Counting all input as
   // uncached and cached reads on top over-counts, which keeps the budget on the safe side.
-  return ((usage.input_tokens ?? 0) * 2 + (usage.cache_read_input_tokens ?? 0) * 0.5 + (usage.output_tokens ?? 0) * 6) / 1e6;
+  const input = usage.input_tokens ?? usage.inputTokens ?? 0;
+  const cached = usage.cache_read_input_tokens ?? usage.cacheReadTokens ?? usage.cacheReadInputTokens ?? 0;
+  const output = usage.output_tokens ?? usage.outputTokens ?? 0;
+  return (input * 2 + cached * 0.5 + output * 6) / 1e6;
 }
 
 function promptFor(brief, receipt, arm, port, subject) {
@@ -80,6 +88,7 @@ function promptFor(brief, receipt, arm, port, subject) {
     `The app is already running with hot reload at http://127.0.0.1:${port}/ . Do not start another dev server; saved edits reload it.`,
     `Task: ${brief.taskText}`,
     `Read TASK.md first for the constraints. Edit only files under ${receipt.editablePaths.join(', ')}. Work only inside this folder.`,
+    ...(PROTOCOL >= 2 ? ['Keep every data-anwc-* attribute exactly as written (the evaluation reads them), and keep scratch files such as screenshots or notes outside this folder.'] : []),
     ...(arm === 'assisted' ? ['ANWC.md describes a tool in this folder that measures the running page.'] : []),
     'When the repair is done, finish.'
   ].join('\n');
@@ -97,12 +106,12 @@ async function runAgent(subject, prompt, runDir, port) {
     const parsed = last ? JSON.parse(last) : { exit_status: `no result (exit ${result.status}, ${result.error?.message ?? ''})`, cost: agent.perRun, calls: null, tokens: null };
     return { exitStatus: parsed.exit_status, cost: parsed.cost ?? 0, calls: parsed.calls, tokens: parsed.tokens, seconds: Math.round((Date.now() - started) / 1000) };
   }
-  const result = spawnSync(GROK, ['-p', prompt, '--cwd', subject, '--always-approve', '--output-format', 'json', '--no-memory', '--disable-web-search', '--no-subagents', '--max-turns', String(agent.maxTurns)], { encoding: 'utf8', env: childEnv, cwd: subject, timeout: WALL_SECONDS * 1000, maxBuffer: 64 * 1024 * 1024 });
+  const result = spawnSync(GROK, ['-p', prompt, '--cwd', subject, '--always-approve', '--output-format', 'stream-json', '--no-memory', '--disable-web-search', '--no-subagents', '--max-turns', String(agent.maxTurns)], { encoding: 'utf8', env: childEnv, cwd: subject, timeout: WALL_SECONDS * 1000, maxBuffer: 64 * 1024 * 1024 });
   writeFileSync(join(runDir, 'agent.log'), `${result.stdout ?? ''}\n${result.stderr ?? ''}`);
   let parsed = null;
-  try { parsed = JSON.parse(result.stdout); } catch {}
+  for (const line of (result.stdout ?? '').split('\n')) { try { const event = JSON.parse(line); if (event.type === 'result') parsed = event; } catch {} }
   const usage = parsed?.usage ?? {};
-  return { exitStatus: parsed ? `${parsed.subtype}${result.error ? ' (timeout)' : ''}` : `no result (exit ${result.status}, ${result.error?.message ?? ''})`, cost: parsed ? grokCost(usage) : agent.perRun, calls: parsed?.num_turns ?? null, tokens: parsed ? { prompt: usage.input_tokens, completion: usage.output_tokens, cached: usage.cache_read_input_tokens } : null, seconds: Math.round((Date.now() - started) / 1000) };
+  return { exitStatus: parsed ? `${parsed.subtype}${result.error ? ' (timeout)' : ''}` : `no result (exit ${result.status}, ${result.error?.message ?? ''})`, cost: parsed ? grokCost(usage) : agent.perRun, calls: parsed?.num_turns ?? null, tokens: parsed ? { prompt: usage.input_tokens ?? usage.inputTokens, completion: usage.output_tokens ?? usage.outputTokens, cached: usage.cache_read_input_tokens ?? usage.cacheReadTokens } : null, seconds: Math.round((Date.now() - started) / 1000) };
 }
 
 async function runArm({ pairDir, receipt, brief, arm, port, runId, order }) {
@@ -127,6 +136,9 @@ async function runArm({ pairDir, receipt, brief, arm, port, runId, order }) {
   // `npm run typecheck` (tsc --build) writes dist/ output, which the grader rejects as possible
   // prebuilt content. It is never the repair, so it is removed and the removal is recorded.
   const distRemoved = removeDist(subject);
+  const artifactsDir = join(subject, 'artifacts');
+  const artifactsRemoved = existsSync(artifactsDir);
+  if (artifactsRemoved && PROTOCOL >= 2) rmSync(artifactsDir, { recursive: true, force: true });
   const condition = arm === 'ordinary' ? 'ordinary' : 'anwc-assisted';
   const gradePath = join(runDir, 'grade.json');
   log(runId, 'grade');
@@ -135,10 +147,10 @@ async function runArm({ pairDir, receipt, brief, arm, port, runId, order }) {
   try { grade = JSON.parse(readFileSync(gradePath, 'utf8')); } catch {}
   const diff = sh('git', ['-c', 'core.autocrlf=false', 'diff', '--no-index', '--stat', join(pairDir, '..', '..', 'pristine', receipt.fixtureId, arm, 'examples', receipt.appId, 'src'), join(subject, 'examples', receipt.appId, 'src')]);
   const row = {
-    agent: agentName, model: agent.model, runId, fixtureId: receipt.fixtureId, arm, order, port,
+    agent: agentName, model: agent.model, protocol: PROTOCOL, runId, fixtureId: receipt.fixtureId, arm, order, port,
     gradeStatus: grade?.status ?? `grade error (exit ${graded.code})`, repairVerified: grade?.repairVerified ?? false,
     failingChecks: grade?.checks?.filter((check) => check.required && check.status !== 'pass').map((check) => check.id) ?? null,
-    ...outcome, distRemoved, usedAnwc: arm === 'assisted' ? usedAnwc(runDir) : null, diffStat: diff.out.trim().split('\n').slice(-1)[0] ?? '',
+    ...outcome, distRemoved, artifactsRemoved, usedAnwc: arm === 'assisted' ? usedAnwc(runDir) : null, diffStat: diff.out.trim().split('\n').slice(-1)[0] ?? '',
     sourceRevision: receipt.source?.revision ?? null, finishedAt: new Date().toISOString()
   };
   appendFileSync(results, `${JSON.stringify(row)}\n`);
@@ -160,9 +172,22 @@ function removeDist(directory) {
   return removed.length;
 }
 
+// Counts ANWC commands the agent ran (not mentions: reading ANWC.md mentions them too).
 function usedAnwc(runDir) {
-  const text = ['trajectory.json', 'agent.log'].map((name) => (existsSync(join(runDir, name)) ? readFileSync(join(runDir, name), 'utf8') : '')).join('\n');
-  return (text.match(/npm run anwc|anwc (inspect|explain|blame|sweep|try|align|capacity)/g) ?? []).length;
+  const commands = [];
+  const trajectory = join(runDir, 'trajectory.json');
+  if (existsSync(trajectory)) {
+    for (const message of JSON.parse(readFileSync(trajectory, 'utf8')).messages ?? []) {
+      if (message.role !== 'assistant') continue;
+      const match = String(message.content ?? '').match(/```mswea_bash_command\n([\s\S]*?)```/);
+      if (match) commands.push(match[1]);
+    }
+  } else if (existsSync(join(runDir, 'agent.log'))) {
+    for (const line of readFileSync(join(runDir, 'agent.log'), 'utf8').split('\n')) {
+      try { const event = JSON.parse(line); if (event.type === 'tool_call' && event.subtype === 'started') commands.push(JSON.stringify(event.tool_call)); } catch {}
+    }
+  }
+  return commands.filter((command) => /npm run anwc|anwc (inspect|explain|blame|sweep|try|align|capacity|contract)|packages\/cli\/src\/main/.test(command)).length;
 }
 
 mkdirSync(runsRoot, { recursive: true });
