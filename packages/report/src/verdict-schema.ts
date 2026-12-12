@@ -29,6 +29,7 @@ export const VERDICT_BY_REASON = {
   behavior_target_mismatch: 'unverified',
   behavior_unchanged: 'unverified',
   behavior_step_failed: 'unverified',
+  behavior_passed_before_repair: 'unverified',
 
   finding_persists: 'contradicted',
   finding_present: 'contradicted',
@@ -63,6 +64,7 @@ export const VERDICT_REASON_TEXT: Record<VerdictReason, string> = {
   behavior_target_mismatch: 'the behavior step did not act on the captured target element',
   behavior_unchanged: 'the assertion already held before the step, so it proves nothing',
   behavior_step_failed: 'a declared step failed, so behavior was not proven',
+  behavior_passed_before_repair: 'the same step already made the assertion pass in the baseline run, so it cannot tell the repair apart',
   finding_persists: 'the defect is still measured on the target',
   finding_present: 'the defect is measured in this state',
   new_finding: 'the defect appears only in the after capture',

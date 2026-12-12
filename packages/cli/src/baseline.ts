@@ -21,6 +21,12 @@ export interface LoadedBaseline {
   captures: Map<string, ReplayedCapture>;
   /** Step statuses per scenario index and checkpoint index. */
   steps: Map<string, string[]>;
+  /**
+   * Behavior the baseline run already proved, per scenario index and checkpoint index: the step,
+   * assertion and capture of every click that turned an assertion from failing to passing while the
+   * defect was still there. Such a click cannot tell the repair apart.
+   */
+  provenBefore: Map<string, Array<{ capture: string; assertion: string; step: number }>>;
 }
 
 const oneReasonOneVerdict = (value: { verdict: string; reason: VerdictReason }, context: z.RefinementCtx) => {
@@ -90,7 +96,8 @@ const summarySchema = z.object({
   scenarios: z.array(z.object({
     checkpoints: z.array(z.object({
       steps: z.array(z.object({ action: z.string(), status: z.string() }).passthrough()),
-      captures: z.array(z.object({ name: z.string(), sha256: z.string() }).strict())
+      captures: z.array(z.object({ name: z.string(), sha256: z.string() }).strict()),
+      behaviorEvidence: z.array(z.object({ capture: z.string(), assertion: z.string(), step: z.number().int().nonnegative().nullable(), action: z.string().nullable().optional(), reason: z.string() }).passthrough()).default([])
     }).passthrough())
   }).passthrough())
 }).passthrough();
@@ -104,7 +111,7 @@ const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex
  * The hashes detect edits, stale files and foreign data; they are not a signature.
  */
 export async function loadBaseline(dir: string, manifest: StateManifest): Promise<LoadedBaseline> {
-  const loaded: LoadedBaseline = { dir, finishedAt: null, problem: null, captures: new Map(), steps: new Map() };
+  const loaded: LoadedBaseline = { dir, finishedAt: null, problem: null, captures: new Map(), steps: new Map(), provenBefore: new Map() };
   let text: string;
   try {
     text = await readFile(join(dir, 'check-summary.json'), 'utf8');
@@ -128,6 +135,8 @@ export async function loadBaseline(dir: string, manifest: StateManifest): Promis
 
   for (const [s, scenario] of summary.scenarios.entries()) for (const [c, checkpoint] of scenario.checkpoints.entries()) {
     loaded.steps.set(`${s}/${c}`, checkpoint.steps.map((step) => step.status));
+    loaded.provenBefore.set(`${s}/${c}`, checkpoint.behaviorEvidence
+      .flatMap(({ capture, assertion, step, action, reason }) => action === 'click' && reason === 'finding_absent_target_retained' && step !== null ? [{ capture, assertion, step }] : []));
     for (const artifact of checkpoint.captures) {
       if (captureNameProblem(artifact.name)) return fail(invalid('check-summary.json names an unsafe capture.'));
       let bytes: Buffer;
@@ -152,7 +161,7 @@ export interface BaselineInput {
   passedAll: boolean;
 }
 
-function compareCapture(before: ReplayedCapture, after: ReplayedCapture, checkpoint: CheckpointExecutionResult, baselineSteps: readonly string[]): Pick<BaselineCapture, 'verdict' | 'reason' | 'explanation' | 'findings'> {
+function compareCapture(before: ReplayedCapture, after: ReplayedCapture, checkpoint: CheckpointExecutionResult, baselineSteps: readonly string[], provenBefore: ReadonlyArray<{ capture: string; assertion: string; step: number }> = []): Pick<BaselineCapture, 'verdict' | 'reason' | 'explanation' | 'findings'> {
   const browser = (s: Snapshot) => `${s.environment.browser} ${s.environment.browserVersion}`;
   if (browser(before.snapshot) !== browser(after.snapshot)) {
     return { ...verdictFor('state_not_reproduced'), explanation: `Browsers differ: ${browser(before.snapshot)} and ${browser(after.snapshot)}.`, findings: [] };
@@ -161,8 +170,23 @@ function compareCapture(before: ReplayedCapture, after: ReplayedCapture, checkpo
   const assertionFailed = checkpoint.assertions.some((a) => !a.passed && a.error === undefined);
   const diff = compareRepairs(before.snapshot, after.snapshot, { behaviorEvidence: evidence, ...(assertionFailed ? { behaviorCheckPassed: false } : {}) });
   const findings = diff.findings.map((f): BaselineCapture['findings'][number] => {
-    const proofs = f.verdict === 'verified' ? evidence.filter((e) => e.reason === 'finding_absent_target_retained' && e.action === 'click' && e.nodeId === f.target.nodeId) : [];
+    const bound = f.verdict === 'verified' ? evidence.filter((e) => e.reason === 'finding_absent_target_retained' && e.action === 'click' && e.nodeId === f.target.nodeId) : [];
+    // A proof counts only if the same click did not already pass the same assertion while the defect
+    // was measured: Playwright's click scrolls a covered control clear, so it can succeed before a repair.
+    const proofs = bound.filter((p) => !provenBefore.some((b) => b.capture === after.name && b.assertion === p.assertion && b.step === p.step));
     const step = proofs[0]?.step ?? null;
+    const first = bound[0];
+    if (first && first.step !== null && proofs.length === 0) {
+      return {
+        comparisonId: f.comparisonId,
+        code: f.ruleCode,
+        severity: (f.beforeFinding ?? f.afterFinding)!.severity,
+        targetKey: f.targetKey,
+        label: f.target.label,
+        ...verdictFor('behavior_passed_before_repair'),
+        explanation: `Finding '${f.ruleCode}' is gone, but step ${first.step + 1} (click) already made assertion '${first.assertion}' pass in the baseline run while the defect was measured, so the click does not show that the repair changed anything. Make the assertion depend on what the defect prevents, or capture the state the click happens in.`
+      };
+    }
     return {
       comparisonId: f.comparisonId,
       code: f.ruleCode,
@@ -205,7 +229,7 @@ export function compareWithBaseline(input: BaselineInput): BaselineComparison {
       if (problem) not(problem.reason, problem.explanation);
       else if (!after || !result) not('state_not_reproduced', 'This run did not reach the capture.');
       else if (!before) not('no_baseline', 'The baseline run did not reach this capture.');
-      else captures.push({ ...base, ...compareCapture(before, after, result, baseline.steps.get(`${s}/${c}`) ?? []) });
+      else captures.push({ ...base, ...compareCapture(before, after, result, baseline.steps.get(`${s}/${c}`) ?? [], baseline.provenBefore.get(`${s}/${c}`) ?? []) });
     }
   }
   const findingVerdicts = countVerdicts(captures.flatMap((capture) => capture.findings));
