@@ -54,6 +54,7 @@ def main():
     parser.add_argument("--registry")
     parser.add_argument("--api-base")
     parser.add_argument("--command-timeout", type=int, default=180)
+    parser.add_argument("--num-ctx", type=int, default=32768)
     args = parser.parse_args()
 
     import minisweagent
@@ -63,10 +64,15 @@ def main():
                         wall_time_limit_seconds=args.wall, output_path=Path(args.out))
     model_config = config["model"]
     model_config["model_name"] = args.model
+    if args.model.startswith("ollama"):
+        model_config["cost_tracking"] = "ignore_errors"  # local models cost nothing per token
     if args.registry:
         model_config["litellm_model_registry"] = args.registry
     if args.api_base:
         model_config.setdefault("model_kwargs", {})["api_base"] = args.api_base
+    if args.model.startswith("ollama"):
+        # Ollama's default context is a few thousand tokens and silently drops the agent's history.
+        model_config.setdefault("model_kwargs", {})["num_ctx"] = args.num_ctx
     env_config = config.get("environment", {})
     env_config.update(cwd=args.cwd, timeout=args.command_timeout)
 
