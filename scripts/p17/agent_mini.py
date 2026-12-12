@@ -9,8 +9,10 @@ Commands run through Git Bash (the subjects are Windows folders; models write PO
 Prints one JSON line: {"exit_status", "cost", "calls", "seconds", "tokens": {...}}.
 """
 import argparse
+import base64
 import json
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -42,6 +44,30 @@ def _run_bash(command, cwd, env, timeout):
 
 local_env._run = _run_bash
 
+class ImageAgent(DefaultAgent):
+    """Vision arm: when a command prints `P17_IMAGE: <path>` lines (the harness's `screenshot`
+    command), the images are attached to the model's next turn as one user message. Only the latest
+    screenshots stay in the context; earlier ones are replaced by a short note."""
+
+    def execute_actions(self, message):
+        observations = super().execute_actions(message)
+        paths = []
+        for observation in observations:
+            content = observation.get("content")
+            text = content if isinstance(content, str) else json.dumps(content)
+            paths += re.findall(r"P17_IMAGE: ([A-Za-z]:/[^\s\"\\]+?\.jpg)", text)
+        images = [path for path in paths if os.path.isfile(path)]
+        if images:
+            for old in self.messages:
+                if isinstance(old.get("content"), list) and (old.get("extra") or {}).get("p17_images"):
+                    old["content"] = "[earlier screenshots removed to save context]"
+            parts = [{"type": "text", "text": "Screenshots from your last command, in order: " + ", ".join(os.path.basename(path) for path in images)}]
+            for path in images:
+                data = base64.b64encode(Path(path).read_bytes()).decode()
+                parts.append({"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + data}})
+            self.add_messages({"role": "user", "content": parts, "extra": {"p17_images": images}})
+        return observations
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -57,6 +83,7 @@ def main():
     parser.add_argument("--command-timeout", type=int, default=180)
     parser.add_argument("--num-ctx", type=int, default=32768)
     parser.add_argument("--tool-calls", action="store_true", help="native tool calling (models such as gpt-oss on Ollama answer only in tool calls)")
+    parser.add_argument("--images", action="store_true", help="attach P17_IMAGE screenshots to the next turn (vision arm)")
     args = parser.parse_args()
 
     import minisweagent
@@ -82,7 +109,7 @@ def main():
 
     model = (LitellmModel if args.tool_calls else LitellmTextbasedModel)(**model_config)
     env = LocalEnvironment(**env_config)
-    agent = DefaultAgent(model, env, **agent_config)
+    agent = (ImageAgent if args.images else DefaultAgent)(model, env, **agent_config)
     task = Path(args.task_file).read_text(encoding="utf-8")
     started = time.time()
     exit_status = "Unknown"
