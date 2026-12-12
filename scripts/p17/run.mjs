@@ -41,7 +41,15 @@ const agent = AGENTS[agentName];
 if (!agent) throw new Error(`--agent must be one of ${Object.keys(AGENTS).join(', ')}`);
 
 const keys = Object.fromEntries(readFileSync(join(homedir(), '.anwc-bench', 'keys.env'), 'utf8').split(/\r?\n/).filter((line) => line.includes('=')).map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
-const childEnv = { ...process.env, ...keys, MSWEA_SILENT_STARTUP: '1', MSWEA_COST_TRACKING: 'default' };
+// Isolation: this machine has a global `anwc` command (npm global folder) and a global ANWC skill
+// that the Grok CLI loads in every session, so the "ordinary" Grok arm read ANWC's skill and ran
+// `anwc doctor` (found 2026-12-13). Agents get a PATH without the npm global folder, and Grok runs
+// with its own GROK_HOME whose config ignores the ANWC skill (junctions to the real install).
+const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === 'path') ?? 'PATH';
+const isolatedPath = (process.env[pathKey] ?? '').split(';').filter((entry) => !/\\AppData\\Roaming\\npm\\?$/i.test(entry)).join(';');
+const childEnv = { ...process.env, ...keys, [pathKey]: isolatedPath, MSWEA_SILENT_STARTUP: '1', MSWEA_COST_TRACKING: 'default' };
+const GROK_HOME = args['grok-home'] ?? join(homedir(), 'anwc-p17', 'grok-home');
+const ISOLATION = 2;
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
@@ -106,7 +114,7 @@ async function runAgent(subject, prompt, runDir, port) {
     const parsed = last ? JSON.parse(last) : { exit_status: `no result (exit ${result.status}, ${result.error?.message ?? ''})`, cost: agent.perRun, calls: null, tokens: null };
     return { exitStatus: parsed.exit_status, cost: parsed.cost ?? 0, calls: parsed.calls, tokens: parsed.tokens, seconds: Math.round((Date.now() - started) / 1000) };
   }
-  const result = spawnSync(GROK, ['-p', prompt, '--cwd', subject, '--always-approve', '--output-format', 'stream-json', '--no-memory', '--disable-web-search', '--no-subagents', '--max-turns', String(agent.maxTurns)], { encoding: 'utf8', env: childEnv, cwd: subject, timeout: WALL_SECONDS * 1000, maxBuffer: 64 * 1024 * 1024 });
+  const result = spawnSync(GROK, ['-p', prompt, '--cwd', subject, '--always-approve', '--output-format', 'stream-json', '--no-memory', '--disable-web-search', '--no-subagents', '--max-turns', String(agent.maxTurns)], { encoding: 'utf8', env: { ...childEnv, GROK_HOME }, cwd: subject, timeout: WALL_SECONDS * 1000, maxBuffer: 64 * 1024 * 1024 });
   writeFileSync(join(runDir, 'agent.log'), `${result.stdout ?? ''}\n${result.stderr ?? ''}`);
   let parsed = null;
   for (const line of (result.stdout ?? '').split('\n')) { try { const event = JSON.parse(line); if (event.type === 'result') parsed = event; } catch {} }
@@ -147,7 +155,7 @@ async function runArm({ pairDir, receipt, brief, arm, port, runId, order }) {
   try { grade = JSON.parse(readFileSync(gradePath, 'utf8')); } catch {}
   const diff = sh('git', ['-c', 'core.autocrlf=false', 'diff', '--no-index', '--stat', join(pairDir, '..', '..', 'pristine', receipt.fixtureId, arm, 'examples', receipt.appId, 'src'), join(subject, 'examples', receipt.appId, 'src')]);
   const row = {
-    agent: agentName, model: agent.model, protocol: PROTOCOL, runId, fixtureId: receipt.fixtureId, arm, order, port,
+    agent: agentName, model: agent.model, protocol: PROTOCOL, isolation: ISOLATION, runId, fixtureId: receipt.fixtureId, arm, order, port,
     gradeStatus: grade?.status ?? `grade error (exit ${graded.code})`, repairVerified: grade?.repairVerified ?? false,
     failingChecks: grade?.checks?.filter((check) => check.required && check.status !== 'pass').map((check) => check.id) ?? null,
     ...outcome, distRemoved, artifactsRemoved, usedAnwc: arm === 'assisted' ? usedAnwc(runDir) : null, diffStat: diff.out.trim().split('\n').slice(-1)[0] ?? '',
