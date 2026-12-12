@@ -111,7 +111,8 @@ async function ask(messages, seed) {
   const started = Date.now();
   const response = await fetch(`${ollama}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, messages, stream: false, format: 'json', think: false, keep_alive: '30m', options: { temperature, seed, num_ctx: 16384, num_predict: 2048 } }) });
   const body = await response.json();
-  if (!response.ok) throw new Error(`ollama: ${JSON.stringify(body).slice(0, 300)}`);
+  // A model failure (for example Ollama's token repeat limit) is that run's answer: no edits.
+  if (!response.ok) return { parsed: { diagnosis: `model error: ${String(body.error ?? response.status).slice(0, 200)}`, edits: [] }, raw: '', ms: Date.now() - started, promptTokens: null, outputTokens: null };
   let parsed;
   try { parsed = JSON.parse(body.message.content); } catch { parsed = { diagnosis: 'unparseable reply', edits: [] }; }
   return { parsed, raw: body.message.content, ms: Date.now() - started, promptTokens: body.prompt_eval_count ?? null, outputTokens: body.eval_count ?? null };
