@@ -20,7 +20,7 @@ const DEFAULT_RECOVERY: Record<ErrorCode, { strategy: RecoveryStrategy; retryabl
  * same output path. `explain` overrides styles inside its own throwaway browser context and
  * `sweep` resizes it; neither clicks, fills or sends anything to the app.
  */
-const READ_ONLY_COMMANDS: ReadonlySet<EnvelopeCommand> = new Set(['inspect', 'diff', 'report', 'doctor', 'studio', 'explain', 'sweep', 'align', 'blame', 'capacity', 'try', 'contract', 'unknown']);
+const READ_ONLY_COMMANDS: ReadonlySet<EnvelopeCommand> = new Set(['inspect', 'diff', 'report', 'doctor', 'studio', 'explain', 'sweep', 'align', 'blame', 'capacity', 'try', 'contract', 'skills', 'mcp', 'unknown']);
 
 export interface CliErrorOptions {
   hint?: string;
@@ -71,6 +71,10 @@ export function toCliError(error: unknown): CliError {
   return new CliError('INTERNAL', error instanceof Error ? error.message : 'Unexpected CLI failure.', 'UNCAUGHT_EXCEPTION');
 }
 
+// eslint-disable-next-line no-control-regex
+const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g;
+export function stripAnsi(text: string): string { return text.replace(ANSI, ''); }
+
 export function errorEnvelope(command: EnvelopeCommand, error: CliError): ErrorEnvelope {
   const recovery: Recovery = { ...DEFAULT_RECOVERY[error.code], ...error.recoveryOverride, ...(error.hint ? { hint: error.hint } : {}) };
   return errorEnvelopeSchema.parse({
@@ -79,7 +83,8 @@ export function errorEnvelope(command: EnvelopeCommand, error: CliError): ErrorE
     command,
     error: {
       code: error.code,
-      message: error.message || error.code,
+      // Playwright call logs carry terminal colour codes; an agent reading JSON gets plain text.
+      message: stripAnsi(error.message) || error.code,
       details: { ...error.details, kind: error.kind },
       recovery,
       retry: retryFor(command, error.code)

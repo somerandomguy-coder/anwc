@@ -1,6 +1,8 @@
 # ANWC status
 
-Updated 2026-12-12. Version `0.2.0-alpha.0` (tarballs on the GitHub release `v0.2.0-alpha.0`), not published to npm. This page says what works now; dated evidence is in [HISTORY](HISTORY.md), and the full status log up to 2026-11-26 is archived in [archive/STATUS_THROUGH_2026-11-26](archive/STATUS_THROUGH_2026-11-26.md).
+Updated 2026-12-13. Version `0.2.0-alpha.0` (tarballs on the GitHub release `v0.2.0-alpha.0`), not published to npm. This page says what works now; dated evidence is in [HISTORY](HISTORY.md), and the full status log up to 2026-11-26 is archived in [archive/STATUS_THROUGH_2026-11-26](archive/STATUS_THROUGH_2026-11-26.md).
+
+**2026-12-13 — toward 0.3: agent surfaces and a verdict fix ([plans/0.3](plans/0.3.md)).** Three field-test agents ran overnight (a fresh `npm create vite` app on Vite 8, and the solar and Almond copies; the two real-app runs were cut off by a usage limit and are not evidence). The fresh-app test found both planted bugs with the right JSX lines, and a real hole in the verifier, now fixed: on a scrolling page Playwright's unforced click scrolls a covered button clear of a fixed banner, so the click worked in the broken baseline too and the repair was still graded `verified`. Such proofs are now `unverified(behavior_passed_before_repair)` ([BUG_LEDGER](BUG_LEDGER.md) N25). New: `anwc skills get|list` prints the usage skill bundled with the CLI (P06), `anwc mcp` serves every command as an MCP tool whose results are the CLI's own envelope (P07, [PROTOCOL §20](PROTOCOL.md)), `anwc --help` / `COMMAND --help` / `--version`; the Vite plugin accepts Vite 5–8 (8 field-tested). Not done: P06's acceptance run by a fresh agent from the tarball, and an MCP run from a real client (only a scripted stdio client is tested). A first local-model paired run (qwen2.5-coder 1.5B: 0/18 ordinary, 1/18 with ANWC) is directional only and is no evidence of benefit.
 
 **2026-12-11 — tools round 2 on `main`; real-app runs recorded (V5).** Each item below has unit and browser tests. `blame` is validated; the others are built, with what is still missing named. A tool is **validated** only with both an independent oracle (D4) and a recorded real-app run (D5).
 
@@ -64,7 +66,8 @@ ANWC is a development-only verifier for React/Vite UIs. A Vite plugin stamps eac
 ## Open decisions and next work
 
 - Keep exit code 3 for incomplete or unsettled `inspect` captures (current behaviour) or fold it into 1.
-- Remaining [PHASE_4](PHASE_4.md) cards: P04 skeleton-first output, P06 built-in skill, P07 MCP server, P08 watch loop, P09 pull-request action, P13 timeline, P16 redaction, P17 paired study.
+- Remaining [PHASE_4](PHASE_4.md) cards: P04 skeleton-first output, P06 acceptance run (the skill is built), P07 real-client run (the server is built), P08 watch loop, P09 pull-request action, P13 timeline, P16 redaction, P17 paired study.
+- 0.3 backlog from the 2026-12-13 field tests (scroll-reachable `OUTSIDE_VIEWPORT` noise, controls behind an open modal, `check --format text`): [plans/0.3](plans/0.3.md).
 - Tools round 2 experiment commands are integrated (**built, not validated**); validation tasks V1–V5 and real-app reruns are in [plans/tools-round-2-review.md](plans/tools-round-2-review.md). State explorer is still open. One real app was run for explain/sweep/align only (2026-12-01); round-2 tools still need their own real-app evidence.
 
 ## Where to read next

@@ -2,9 +2,17 @@
 
 > This is the completed-work record. Start at [STATUS](STATUS.md) for current state and [PHASE_4](PHASE_4.md) for remaining work. Entries below are retained as evidence, not an active task list.
 
-Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at the top, with some late-November entries appended at the end.
+Last updated: 2026-12-13, Australia/Sydney. Entries are roughly newest first at the top, with some late-November entries appended at the end.
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
+
+## 2026-12-13 — Overnight toward 0.3: field tests, N25, skills and MCP, local-model study
+
+- **Field tests (three background agents).** Fresh `npm create vite` app (Vite 8.4.2, port 5292): both planted bugs found with the right JSX lines, plus two real unplanted ones; reported 7 ranked issues, now in [plans/0.3](plans/0.3.md). The solar (5290) and Almond (5291) agents were cut off by a usage limit before writing reports; their partial outputs are not evidence. Both app copies were restored from the agents' own backups (`diff -rq` empty afterwards) and their dev servers stopped; the original solar repository's `frontend/` was untouched.
+- **N25 fixed** (`packages/cli/src/baseline.ts`, `packages/report/src/verdict-schema.ts`): a click that already passed in the broken baseline no longer verifies a repair; new reason `behavior_passed_before_repair`. `npx vitest run tests/unit/check-baseline.test.ts` → 33 passed (32 before plus the new case).
+- **P06/P07 built:** `anwc skills get|list`, `anwc mcp`, `--help`, `COMMAND --help`, `--version`; ANSI stripped from error messages; Vite peer range 5–8; `pack:packages` deletes old `.tgz` files first; tarball audit allows `skills/*.md` in `@anwc/cli`. `tests/unit/skills-mcp.test.ts` → 8 passed (skill text equals the bundled files; tool flags appear in each command's usage; scripted stdio client).
+- **Local-model study** (`scripts/local-model-study.mjs`, 18 evaluator fixtures, graded by `bench grade`): qwen2.5-coder:1.5b ordinary 0/18 passed, assisted 1/18; qwen3.5:2b 0/4 vs 1/3 before Ollama's token repeat limit ended the script (fixed afterwards: a model error is now a run with no edits); gemma4 12B not run. One sample per cell: directional only.
+- **Commands (Windows 11, PowerShell, Node 24.23):** `npm run build` → 0; `npx vitest run` → 1 (consumer tarball audit refused the new skill files; 606 passed, 2 skipped as a consequence); after the audit fix `npx vitest run tests/unit/consumer.test.ts` → 0 (2 passed); `npm run demo` → 0 (VERIFIED); `npm run demo:cheat` → 0 (fake repair rejected); `npx tsc --build` → 0; `npx vitest run tests/unit/doc-drift.test.ts` → 0 (5 passed). **Not run:** `npm run test:browser`, `demo:tools`; the full unit suite was not re-run after the audit fix.
 
 ## 2026-12-12 — Release `v0.2.0-alpha.0` (tarballs on GitHub, not npm)
 
