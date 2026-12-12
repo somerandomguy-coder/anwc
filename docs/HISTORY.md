@@ -2,9 +2,22 @@
 
 > This is the completed-work record. Start at [STATUS](STATUS.md) for current state and [PHASE_4](PHASE_4.md) for remaining work. Entries below are retained as evidence, not an active task list.
 
-Last updated: 2026-12-11, Australia/Sydney. Entries are roughly newest first at the top, with some late-November entries appended at the end.
+Last updated: 2026-12-13, Australia/Sydney. Entries are roughly newest first at the top, with some late-November entries appended at the end.
 
 **Historical summary:** W01–W14 and the Phase 2 foundations, local packaging and pilot helpers shipped. Phase 3 Q01–Q07 implementations exist with acceptance gaps. Older entries retain their original dates and claims; they are not current certification. Paired-agent results remain unrecorded. Start at [STATUS](STATUS.md).
+
+## 2026-12-13 — P17 pilot: real agents with and without ANWC (branch `bench/p17-agentic`), then stopped
+
+- Harness: `node --import tsx scripts/p17/run.mjs --agent deepseek|luna|local|grok --reps 3 --budget 10 --protocol 2 --out ~/anwc-p17/<runs>` (mini-swe-agent 2.4.6 via `scripts/p17/agent_mini.py`; Grok CLI 2.0.15). Every run exited 0 except as noted; grades are the evaluator's `bench grade`.
+- `runs` (protocol 1): luna 18 runs ($0.039), DeepSeek 12 ($0.065; stopped at 12/18 when a commit moved `HEAD` and `prepare-pair` refused the pinned revision), Grok 6 (~$2.79 at list price). Most failures were two undisclosed evaluator rules; protocol 2 states them in both arms.
+- `runs-v2` (protocol 2, isolation 1): luna 18 ($0.042) ordinary 5/9, assisted 5/9; DeepSeek 18 ($0.117) 9/9 and 9/9; Grok 6 contaminated (its ordinary arm loaded the global ANWC skill and ran `anwc doctor`, N26).
+- `runs-v3` (isolation 2): Grok 4 runs, 2/2 and 2/2, then the weekly subscription limit (one run "no result (exit 1)", graded passed); local gpt-oss 15 runs all failed in ~3 steps from a harness format error (text mode; the model answers only in tool calls). Not counted.
+- `runs-v4-local` (gpt-oss:20b, native tool calls, 32k context): 18 runs, $0; ordinary 5/9 (2 integrity-failed, 2 failed), assisted 6/9 (2 integrity-failed, 1 failed); 3 failures were Ollama "error parsing tool call" on `apply_patch`. GPU max 82 C in one 30 s sample, mean 57 C; no run started at 80 C or above.
+- Kit fix (N25): `tests/unit/benchmark-source-entry.test.ts` plus benchmark, doc-drift and practice unit files, 50/50 passed (PowerShell, 2026-12-12).
+- Vision arm (`--arms ordinary,assisted,vision`, `scripts/p17/screenshot.mjs`) built; gemma4:12b and qwen3.5:4b each described a test screenshot through LiteLLM (24 s each). The first gemma4 run was stopped unfinished when the maintainer ended the study; no result.
+- Spend: DeepSeek ~$0.18, OpenAI ~$0.08, Grok on the maintainer's subscription (~$8.52 at list price, estimate only).
+- Gates before merging to `main` (PowerShell, 2026-12-13): `npm run typecheck` 0; `npx vitest run tests/unit` 0 (50 files, 600 tests).
+- Write-up: [P17_PILOT](P17_PILOT.md).
 
 ## 2026-12-12 — Release `v0.2.0-alpha.0` (tarballs on GitHub, not npm)
 

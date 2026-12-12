@@ -1,6 +1,8 @@
 # ANWC status
 
-Updated 2026-12-12. Version `0.2.0-alpha.0` (tarballs on the GitHub release `v0.2.0-alpha.0`), not published to npm. This page says what works now; dated evidence is in [HISTORY](HISTORY.md), and the full status log up to 2026-11-26 is archived in [archive/STATUS_THROUGH_2026-11-26](archive/STATUS_THROUGH_2026-11-26.md).
+Updated 2026-12-13. Version `0.2.0-alpha.0` (tarballs on the GitHub release `v0.2.0-alpha.0`), not published to npm. This page says what works now; dated evidence is in [HISTORY](HISTORY.md), and the full status log up to 2026-11-26 is archived in [archive/STATUS_THROUGH_2026-11-26](archive/STATUS_THROUGH_2026-11-26.md).
+
+**2026-12-13 — P17 pilot stopped; no measured benefit.** 115 graded runs (58 under the final protocol: DeepSeek 18, luna 18, Grok 4, gpt-oss 18) with DeepSeek, OpenAI gpt-6-luna, Grok 4.7 and local gpt-oss:20b, same agent loop and prompt with and without ANWC, graded by the evaluator's own grader ([P17_PILOT](P17_PILOT.md)). Under the final protocol, pass rates with and without ANWC: DeepSeek 9/9 vs 9/9, luna 5/9 vs 5/9, Grok 2/2 vs 2/2, gpt-oss 5/9 vs 6/9. The fixtures name their defect in the source, so this is a ceiling, not evidence either way. Weak-model failures were edit mechanics (JSON-escaped rewrites, a missing `apply_patch` tool, dropped `data-anwc-*` attributes), not anything a UI measurement could catch. Two harness bugs fixed (BUG_LEDGER N25, N26). The maintainer stopped the project here.
 
 **2026-12-11 — tools round 2 on `main`; real-app runs recorded (V5).** Each item below has unit and browser tests. `blame` is validated; the others are built, with what is still missing named. A tool is **validated** only with both an independent oracle (D4) and a recorded real-app run (D5).
 
@@ -59,7 +61,7 @@ ANWC is a development-only verifier for React/Vite UIs. A Vite plugin stamps eac
 - Paint isn't measured (white on white counts as visible); canvas and closed shadow roots aren't inspected; pages with visible iframes or open shadow roots are marked incomplete (`inspect` exits 3).
 - The tap test samples up to 25 interior points, so a thin strip at a control's edge can be missed. Clips under about 2 px inside a CSS-zoomed scroller can be missed.
 - `verified` covers pointer findings proven by a click; other rule kinds stay `unverified(behavior_not_provable)`.
-- No measured benefit for agents. The paired study ([PHASE_4](PHASE_4.md) P17) hasn't run.
+- No measured benefit for agents. The P17 pilot ran (2026-12-13, [P17_PILOT](P17_PILOT.md)) and found none: on the three practice fixtures every agent passed at about the same rate with and without ANWC, and the fixtures name their defect in the source, so they can't show one. The study was stopped there.
 
 ## Open decisions and next work
 

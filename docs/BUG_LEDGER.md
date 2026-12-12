@@ -48,6 +48,8 @@ Property files: `tests/unit/runtime-geometry.property.test.ts`, `diff.property.t
 | N22 | `anwc contract` (found on a real app) | `contract learn` on the solar dashboard learned 1 relation, and `contract check` on the unchanged build reported it broken "by up to 0.0 px". | Incomplete frames counted as broken widths; the `inside` dedupe compared `semanticKey`, which is null for every unkeyed element; `stays-in-viewport` and `stays-reachable` were learned when they held at any width. | None. | Widths where an incomplete frame did not capture the relation are unknown, not broken (`relationVerdict`); dedupe by key or source site; learn requires every width. | E: `tests/unit/contract.test.ts` (4 tests fail on the old code). |
 | N23 | `--ready-selector` (found on a real app) | `--ready-selector 'ul.divide-y>li>a'` failed every command with `NOT_SETTLED`. | Playwright's strict mode rejects a locator matching more than one element. | None. | Wait for `.first()`. | E: `tests/browser/ready-selector.spec.ts` (fails on the old code). |
 | N24 | `anwc capacity` text search (found on a real app) | "New note" (8 characters, clean) was reported to fit 0 characters; another button fitted 0 in one run and 457 in the next. Icon buttons also broke every later slot ("A trial could not restore the page"). | The binary search ran from 0 instead of from the clean current length up to the first failing length, so a finding at some very short text decided the answer; and `text-set` replaced `textContent`, deleting the icon element, which restore could not recreate. | None. | Search between `now` (clean) and the first failing coarse length; `text-set` keeps element children and restores the original child nodes. | N: needs a page; recorded on the Almond copy (18 slots, 54 known, 0 unknown). |
+| N25 | benchmark kit `prepare-pair` assisted subject (found in the P17 pilot) | Every assisted subject's dev server failed with "Failed to resolve entry for package @anwc/vite-plugin", so the evaluator graded a pristine assisted subject `infrastructure-failed`. | The subject copies `packages/*` source without `dist/`, but the copied manifests still pointed `main`, `types` and `exports` at `./dist/*.js`; broken since `365c3ea` (2026-09-16), unnoticed because no agent had run in an assisted arm. | None; no test started an assisted subject's dev server. | `sourceEntryManifest` rewrites copied package manifests to `./src/*.ts` (the dev server runs with `--import tsx`). | E: `tests/unit/benchmark-source-entry.test.ts`. |
+| N26 | P17 harness isolation (found in the P17 pilot) | Grok's without-ANWC arm ran `anwc doctor`: the ordinary arm was contaminated. | The machine has a global `anwc` command (npm global folder on PATH) and a global ANWC skill (`~/.agents/skills/anwc`) that Grok loads in every session. | None. | Agents run with the npm global folder removed from PATH; Grok runs with an isolated `GROK_HOME` that ignores both ANWC skill folders (isolation 2). | N: recorded per run as `usedAnwc` (ordinary arms 0 under isolation 2). |
 
 ## Earlier fixed bugs
 
@@ -111,9 +113,9 @@ Property files: `tests/unit/runtime-geometry.property.test.ts`, `diff.property.t
 
 | | Count |
 | --- | --- |
-| Bugs in the ledger | 77 (53 earlier, 7 found on 2026-11-30, 4 on 2026-12-01, 13 on 2026-12-11) |
+| Bugs in the ledger | 79 (53 earlier, 7 found on 2026-11-30, 4 on 2026-12-01, 13 on 2026-12-11, 2 on 2026-12-12) |
 | Guarded by a property test or exhaustive check | 32 (B01–B04, B07–B12, B14–B17, B20–B26, B28, B37–B39, N1–N7) |
-| Example tests only | 35 (B05, B06, B13, B18, B19, B27, B30–B34, B36, B43–B51, N8–N16, N19–N23) |
-| No automated guard (toolchain, platform, manual or doc-only) | 10 (B29, B35, B40–B42, B52, B53, N17, N18, N24) |
+| Example tests only | 36 (B05, B06, B13, B18, B19, B27, B30–B34, B36, B43–B51, N8–N16, N19–N23, N25) |
+| No automated guard (toolchain, platform, manual or doc-only) | 11 (B29, B35, B40–B42, B52, B53, N17, N18, N24, N26) |
 
 Partial cases are counted once, under their strongest guard: B16 and B28 also have example tests; B20's intent-stripping and key-move variants are example-only; B32 is counted as example; N5 and N6 are counted under their invariants, while the doc text itself has no automated check; N7 is a recorded counterexample, not a fix.
